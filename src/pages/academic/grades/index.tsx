@@ -657,6 +657,7 @@ export default function GradesPage() {
       <View className='academic-page__glow academic-page__glow--one' />
       <AcademicHeader title='成绩查询' toolbar={toolbar} />
       <View className='academic-content'>
+        <View className='grade-ranking-entry' style={{ minHeight: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }} role='button' onClick={() => Taro.navigateTo({ url: '/pages/academic/ranking/index' })}>我的排名 ›</View>
         {loading ? (
           <View className='academic-state'>
             <View className='academic-state__loader' />

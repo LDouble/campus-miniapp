@@ -1,0 +1,113 @@
+.ranking-page {
+  min-height: 100vh;
+  background: var(--campus-page);
+  color: var(--campus-text-primary);
+}
+.ranking-content {
+  padding: 24rpx 28rpx calc(160rpx + env(safe-area-inset-bottom));
+}
+.ranking-card {
+  background: var(--campus-surface);
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.ranking-title {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.ranking-row {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 12rpx 0;
+}
+.ranking-row > text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ranking-row > text:last-child {
+  text-align: right;
+  color: var(--campus-text-secondary);
+}
+.ranking-muted {
+  display: block;
+  font-size: 24rpx;
+  color: var(--campus-text-secondary);
+  line-height: 1.6;
+}
+.ranking-course {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  border-top: 1rpx solid var(--campus-border);
+  padding-top: 20rpx;
+}
+.ranking-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--campus-surface);
+}
+.ranking-footer button {
+  background: var(--campus-primary);
+  color: var(--ousea-white, #fff);
+}
+.ranking-page button {
+  min-height: 88rpx;
+  font-size: 28rpx;
+  white-space: normal;
+}
+.ranking-page input {
+  min-height: 88rpx;
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-notice {
+  margin-bottom: 24rpx;
+  padding: 20rpx;
+  background: var(--campus-surface);
+}
+
+.grade-ranking-entry { min-height: 88rpx; }
+
+.ranking-college {
+  border-top: 1rpx solid var(--campus-border);
+  padding-top: 12rpx;
+}
+.ranking-page .ranking-college-toggle,
+.ranking-page .ranking-class-choice {
+  width: 100%;
+  margin: 0;
+  padding: 20rpx;
+  text-align: left;
+  line-height: 1.6;
+  color: var(--campus-text-primary);
+  background: var(--campus-surface);
+  overflow-wrap: anywhere;
+}
+.ranking-college-toggle::after,
+.ranking-class-choice::after {
+  border: 0;
+}
+.ranking-class-branch {
+  margin-left: 20rpx;
+  border-left: 2rpx solid var(--campus-border);
+  padding-left: 16rpx;
+}
+.ranking-class-node {
+  padding: 12rpx 0;
+}
+.ranking-page .ranking-class-choice--selected {
+  color: var(--campus-primary);
+  font-weight: 600;
+}
+.ranking-page .ranking-class-choice[disabled] {
+  color: var(--campus-text-secondary);
+}

@@ -1027,6 +1027,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academic/rankings/actual-major": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取本人实际修读班级 */
+        get: operations["GetRankingActualMajor"];
+        /** 保存本人实际修读班级 */
+        put: operations["SaveRankingActualMajor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academic/rankings/actual-major/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询可选实际修读班级及学院 */
+        get: operations["ListRankingActualMajorCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academic/rankings/computations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 实时计算本人成绩排名，每个成功请求计一次 */
+        post: operations["ComputeRanking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academic/rankings/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取可见课程 */
+        get: operations["ListRankingCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academic/rankings/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取排名设置 */
+        get: operations["GetRankingOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-rankings/projection/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 触发或查询排名投影重建进度 */
+        post: operations["RebuildAcademicRankingProjection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academic/pass-rates": {
         parameters: {
             query?: never;
@@ -1129,6 +1232,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academic/student-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询当前认证身份的学籍快照 */
+        get: operations["GetAcademicStudentProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/academic-sync/batches": {
         parameters: {
             query?: never;
@@ -1215,6 +1335,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/academic-sync/batches/{batch_id}/training-plan-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询培养方案批次的分组进度 */
+        get: operations["ListAdminAcademicTrainingPlanBatchGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/batches/{batch_id}/training-plan-groups/{group_key}/retry-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 重试固定观察的 HTML 和 PDF 文件归档 */
+        post: operations["RetryAdminAcademicTrainingPlanFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/academic-sync/previews": {
         parameters: {
             query?: never;
@@ -1241,6 +1395,108 @@ export interface paths {
         };
         /** 查询候选人数预演进度 */
         get: operations["GetAdminAcademicSyncPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/student-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询学生教务专业资料快照 */
+        get: operations["GetAdminAcademicStudentProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/training-plans/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建已选择本科专业年级组的培养方案采集批次 */
+        post: operations["CreateAdminAcademicTrainingPlanBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/training-plans/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询本科培养方案专业年级组 */
+        get: operations["ListAdminAcademicTrainingPlanGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/training-plans/groups/{group_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询当前有效本科培养方案 */
+        get: operations["GetAdminAcademicTrainingPlanDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/training-plans/groups/{group_key}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询本科培养方案组的可用候选及排序时间来源 */
+        get: operations["ListAdminAcademicTrainingPlanCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/academic-sync/training-plans/groups/{group_key}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取当前本科培养方案的附件下载链接 */
+        get: operations["GetAdminAcademicTrainingPlanFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9263,7 +9519,7 @@ export interface components {
             request_id: string;
         };
         /** @enum {string} */
-        AcademicCredentialHostingPurpose: "courses" | "exams" | "grades" | "course_selections" | "selection_schedule" | "addition_results";
+        AcademicCredentialHostingPurpose: "courses" | "exams" | "grades" | "course_selections" | "selection_schedule" | "addition_results" | "student_profile";
         /** @enum {string} */
         AcademicCredentialHostingState: "none" | "active" | "reauth_required" | "action_required" | "revoked";
         AcademicCredentialHostingStatus: {
@@ -9299,7 +9555,7 @@ export interface components {
             grant_epoch: number;
             period_id: string;
             purpose: components["schemas"]["AcademicCredentialHostingPurpose"];
-            result: (components["schemas"]["AcademicCourse"][] | components["schemas"]["AcademicExam"][] | components["schemas"]["AcademicGrade"][] | components["schemas"]["AcademicCourseSelection"][] | components["schemas"]["AcademicCourse"][] | components["schemas"]["AcademicCourseAdditionResult"][]) | null;
+            result: (components["schemas"]["AcademicCourse"][] | components["schemas"]["AcademicExam"][] | components["schemas"]["AcademicGrade"][] | components["schemas"]["AcademicCourseSelection"][] | components["schemas"]["AcademicCourse"][] | components["schemas"]["AcademicCourseAdditionResult"][] | components["schemas"]["AcademicStudentProfile"]) | null;
             schedule_note?: string | null;
             state: components["schemas"]["AcademicCredentialHostingTaskState"];
             task_id: string;
@@ -9312,7 +9568,7 @@ export interface components {
         AcademicCredentialHostingTaskState: "queued" | "leased" | "running" | "awaiting_archive" | "succeeded" | "failed" | "needs_attention" | "canceled";
         CreateAcademicCredentialHostingTaskInput: {
             idempotency_key: string;
-            /** @description grades 允许省略或为空，其余用途必填 */
+            /** @description student_profile 必须为空；grades 允许省略，其余用途必填 */
             period_id?: string;
             purpose: components["schemas"]["AcademicCredentialHostingPurpose"];
         };
@@ -9332,6 +9588,255 @@ export interface components {
             automatic_sync: boolean;
             /** Format: uint64 */
             expected_revision: number;
+        };
+        /** @description 实际修读班级候选，按学院和班级字段构建两级选择，不拆分展示标签。 */
+        RankingActualMajorCandidate: {
+            /** @description 学籍班级原文，用作学院下的班级节点；保存仍使用group_key。 */
+            class_name?: string;
+            /** @description 学籍学院原文，用作选择树的学院节点。 */
+            college?: string;
+            eligible?: boolean;
+            group_key?: string;
+            label?: string;
+            own_matching_courses?: string[];
+            reason?: string;
+        };
+        RankingActualMajorSelection: {
+            effective?: boolean;
+            reason?: string;
+            revision?: string;
+            source_group_key?: string;
+            target_group_key?: string;
+            target_label?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        RankingAttemptRules: {
+            improvement?: string;
+            makeup?: string;
+            /**
+             * @deprecated
+             * @description 兼容旧客户端的字段，每次修读最多一次补考。省略或传入 latest、highest 均使用单次补考规则。
+             */
+            multiple_makeups?: string;
+            preset?: string;
+            retake?: string;
+        };
+        RankingComputeInput: {
+            /** @description 用户本次确认的可见课程范围版本。范围变化返回 409 ranking_courses_changed，重新确认前不计次。 */
+            confirmed_courses_version: string;
+            rules: components["schemas"]["RankingRankingRuleSet"];
+            scope: components["schemas"]["RankingRankingScope"];
+        };
+        RankingComputeRankingResponse: {
+            courses?: components["schemas"]["RankingCourseExplanation"][];
+            /** Format: date-time */
+            data_cutoff?: string;
+            exclusions?: components["schemas"]["RankingExclusionCount"][];
+            outcome?: string;
+            /** Format: int64 */
+            participants?: number;
+            population?: components["schemas"]["RankingPopulationSummary"];
+            /** Format: int64 */
+            rank?: number;
+            reason?: string;
+            /** @description 历史兼容字段，实时计算固定返回 false。 */
+            reused?: boolean;
+            total_score?: string;
+            versions?: components["schemas"]["RankingRankingVersions"];
+            view_version?: string;
+        };
+        RankingComputeRankingResponseEnvelope: {
+            data: components["schemas"]["RankingComputeRankingResponse"];
+            request_id: string;
+        };
+        RankingCourseExplanation: {
+            adopted_score?: string;
+            attempt_evidence?: string[];
+            contribution?: string;
+            counted_credit?: string;
+            counted_type?: string;
+            course_code?: string;
+            course_key?: string;
+            course_name?: string;
+            included?: boolean;
+            /** @description 采用来源的原始课程类别，无法确认时为空 */
+            original_category?: string;
+            original_credit?: string;
+            original_score?: string;
+            original_type?: string;
+            reason?: string;
+            term_code?: string;
+            /** @description 计分类型依据，当学期归类、全历史兜底或手动归类 */
+            type_basis?: string;
+        };
+        RankingCourseScope: {
+            course_key?: string;
+            term_codes?: string[];
+        };
+        RankingCourseTypeMerge: {
+            source_types?: string[];
+            target_type?: string;
+        };
+        RankingCourseTypeOption: {
+            course_type?: string;
+            default_enabled?: boolean;
+            own_has_grades?: boolean;
+            /** Format: int64 */
+            visible_course_count?: number;
+        };
+        RankingCourseTypeOverride: {
+            course_key?: string;
+            course_type?: string;
+        };
+        RankingCourseTypeRule: {
+            boundary?: string;
+            contribution_limit?: string;
+            course_type?: string;
+            credit_limit?: string;
+            enabled?: boolean;
+            /** Format: int64 */
+            max_courses?: number;
+            /** Format: int64 */
+            min_courses?: number;
+            selection?: string;
+            weight?: string;
+        };
+        RankingExclusionCount: {
+            /** Format: int64 */
+            count?: number;
+            reason?: string;
+        };
+        RankingGetActualMajorResponse: {
+            selection?: components["schemas"]["RankingActualMajorSelection"];
+        };
+        RankingGetActualMajorResponseEnvelope: {
+            data: components["schemas"]["RankingGetActualMajorResponse"];
+            request_id: string;
+        };
+        RankingGetRankingOptionsResponse: {
+            available_attempt_presets?: string[];
+            course_types?: components["schemas"]["RankingCourseTypeOption"][];
+            defaults?: components["schemas"]["RankingRankingRuleSet"];
+            population?: components["schemas"]["RankingPopulationSummary"];
+            profile?: components["schemas"]["RankingStudentProfile"];
+            terms?: components["schemas"]["RankingTermOption"][];
+            versions?: components["schemas"]["RankingRankingVersions"];
+            visibility_notice?: string;
+            /** @description 当前身份、人群与统计期下可单独设置的课程及类型的版本。 */
+            visible_courses_version?: string;
+        };
+        RankingGetRankingOptionsResponseEnvelope: {
+            data: components["schemas"]["RankingGetRankingOptionsResponse"];
+            request_id: string;
+        };
+        RankingListActualMajorCandidatesResponse: {
+            candidates?: components["schemas"]["RankingActualMajorCandidate"][];
+        };
+        RankingListActualMajorCandidatesResponseEnvelope: {
+            data: components["schemas"]["RankingListActualMajorCandidatesResponse"];
+            request_id: string;
+        };
+        RankingListRankingCoursesResponse: {
+            courses?: components["schemas"]["RankingRankingCourse"][];
+            versions?: components["schemas"]["RankingRankingVersions"];
+            visibility_notice?: string;
+        };
+        RankingListRankingCoursesResponseEnvelope: {
+            data: components["schemas"]["RankingListRankingCoursesResponse"];
+            request_id: string;
+        };
+        RankingPeriodSelection: {
+            academic_years?: string[];
+            mode?: string;
+            term_codes?: string[];
+        };
+        RankingPopulationScope: {
+            kind?: string;
+        };
+        RankingPopulationSummary: {
+            /** Format: int64 */
+            candidates?: number;
+            group_key?: string;
+            kind?: string;
+            label?: string;
+        };
+        RankingPrepareRankingResponse: {
+            reused_result?: components["schemas"]["RankingComputeRankingResponse"];
+            view_version?: string;
+            /** @description 准备计算时的可见课程范围版本。 */
+            visible_courses_version?: string;
+        };
+        RankingRankingCourse: {
+            course_code?: string;
+            course_key?: string;
+            course_name?: string;
+            course_type?: string;
+            own_has_grades?: boolean;
+            segment_label?: string;
+        };
+        RankingRankingRuleSet: {
+            aggregation?: string;
+            attempts?: components["schemas"]["RankingAttemptRules"];
+            binary_grades?: string;
+            course_types?: components["schemas"]["RankingCourseTypeRule"][];
+            excluded_course_keys?: string[];
+            exemption?: string;
+            grade_levels?: string;
+            period?: components["schemas"]["RankingPeriodSelection"];
+            /** Format: int64 */
+            schema_version?: number;
+            type_merges?: components["schemas"]["RankingCourseTypeMerge"][];
+            type_overrides?: components["schemas"]["RankingCourseTypeOverride"][];
+            weighting?: string;
+        };
+        RankingRankingScope: {
+            course?: components["schemas"]["RankingCourseScope"];
+            population?: components["schemas"]["RankingPopulationScope"];
+        };
+        RankingRankingVersions: {
+            config_version?: string;
+            mapping_version?: string;
+            projection_generation?: string;
+            /** Format: int64 */
+            schema_version?: number;
+            view_version?: string;
+        };
+        RankingRebuildEnvelope: {
+            data: components["schemas"]["RankingRebuildProjectionResponse"];
+            request_id: string;
+        };
+        RankingRebuildProjectionResponse: {
+            run_id?: string;
+            status?: string;
+        };
+        RankingSaveActualMajorResponse: {
+            selection?: components["schemas"]["RankingActualMajorSelection"];
+        };
+        RankingSaveActualMajorResponseEnvelope: {
+            data: components["schemas"]["RankingSaveActualMajorResponse"];
+            request_id: string;
+        };
+        RankingSaveInput: {
+            expected_revision?: string;
+            target_group_key: string;
+        };
+        RankingStudentProfile: {
+            available?: boolean;
+            class_name?: string;
+            /** Format: int64 */
+            cohort_year?: number;
+            college?: string;
+            education_type?: string;
+            major?: string;
+            /** Format: date-time */
+            observed_at?: string;
+        };
+        RankingTermOption: {
+            academic_year?: string;
+            label?: string;
+            own_has_grades?: boolean;
+            term_code?: string;
         };
         AcademicCoursePassRatePage: {
             items: components["schemas"]["AcademicCoursePassRateView"][];
@@ -9528,10 +10033,30 @@ export interface components {
         };
         /** @enum {string} */
         AcademicTeacherIdentityScope: "normalized_name";
+        AcademicStudentProfile: {
+            available: boolean;
+            class_name: string;
+            college: string;
+            education_level: components["schemas"]["AcademicSyncEducationLevel"];
+            education_type: string;
+            grade: string;
+            major: string;
+            /** Format: date-time */
+            observed_at: string | null;
+            provider: string;
+            student_no: string;
+            student_origin: string;
+        };
+        AcademicStudentProfileResponseBody: {
+            data: components["schemas"]["AcademicStudentProfile"];
+            request_id: string;
+        };
         AcademicSyncBatch: {
             /** Format: uint64 */
             awaiting_archive_count: number;
             batch_id: string;
+            /** @description 当前批次是否可执行继续操作 */
+            can_resume_canceled?: boolean;
             /** Format: date-time */
             canceled_at: string | null;
             /** Format: uint64 */
@@ -9542,8 +10067,13 @@ export interface components {
             created_at: string;
             education_level: components["schemas"]["AcademicSyncEducationLevel"];
             error_code: string | null;
+            execution_strategy: components["schemas"]["AcademicSyncExecutionStrategy"];
             /** Format: uint64 */
             failed_count: number;
+            /** @description 是否仍接收后续登录补派 */
+            follow_up_active?: boolean;
+            /** @description 是否为后续补派的执行批次 */
+            is_follow_up?: boolean;
             /** Format: uint64 */
             needs_attention_count: number;
             period_id: string | null;
@@ -9569,6 +10099,8 @@ export interface components {
         };
         AcademicSyncBatchInput: {
             education_level: components["schemas"]["AcademicSyncEducationLevel"];
+            /** @default once */
+            execution_strategy: components["schemas"]["AcademicSyncExecutionStrategy"];
             /** @description 成绩可省略或为空表示全部学期，其余用途必填 */
             period_id?: string | null;
             purpose: components["schemas"]["AcademicSyncPurpose"];
@@ -9604,6 +10136,8 @@ export interface components {
         };
         /** @enum {string} */
         AcademicSyncEducationLevel: "undergraduate" | "graduate";
+        /** @enum {string} */
+        AcademicSyncExecutionStrategy: "once" | "once_with_login";
         AcademicSyncPreview: {
             /** Format: uint64 */
             candidate_count: number | null;
@@ -9621,6 +10155,8 @@ export interface components {
         };
         AcademicSyncPreviewInput: {
             education_level: components["schemas"]["AcademicSyncEducationLevel"];
+            /** @default once */
+            execution_strategy: components["schemas"]["AcademicSyncExecutionStrategy"];
             /** @description 成绩可省略或为空表示全部学期，其余用途必填 */
             period_id?: string | null;
             purpose: components["schemas"]["AcademicSyncPurpose"];
@@ -9640,10 +10176,12 @@ export interface components {
         /** @enum {string} */
         AcademicSyncPreviewState: "preparing" | "ready" | "failed";
         /** @enum {string} */
-        AcademicSyncPurpose: "grades" | "course_selections" | "courses" | "exams";
+        AcademicSyncPurpose: "grades" | "course_selections" | "courses" | "exams" | "student_profile" | "training_plan";
         AcademicSyncRetryBatchInput: {
             /** Format: uint64 */
             expected_version: number;
+            /** @description 继续已取消批次中的安全可重试任务并保留已有结果 */
+            resume_canceled?: boolean;
         };
         /** @enum {string} */
         AcademicSyncScope: "all" | "selected";
@@ -9684,6 +10222,89 @@ export interface components {
         };
         /** @enum {string} */
         AcademicSyncTaskState: "queued" | "running" | "awaiting_archive" | "succeeded" | "failed" | "skipped" | "canceled" | "needs_attention";
+        AcademicTrainingPlanCandidatesResponseBody: {
+            data: components["schemas"]["AcademicTrainingPlanCollectionCandidate"][];
+            request_id: string;
+        };
+        AcademicTrainingPlanCollectedDetail: {
+            /** Format: date-time */
+            captured_at: string;
+            group: components["schemas"]["AcademicTrainingPlanCollectionGroup"];
+            plan: components["schemas"]["AcademicTrainingPlan"];
+            /** Format: date-time */
+            verified_at: string;
+        };
+        AcademicTrainingPlanCollectedDetailResponseBody: {
+            data: components["schemas"]["AcademicTrainingPlanCollectedDetail"];
+            request_id: string;
+        };
+        AcademicTrainingPlanCollectionBatchInput: {
+            groups?: components["schemas"]["AcademicTrainingPlanGroupSelection"][];
+            refresh_existing?: boolean;
+            /**
+             * @description 缺省为指定分组。全量范围由后台异步分页准备。
+             * @enum {string}
+             */
+            scope_type?: "selected" | "all";
+        };
+        AcademicTrainingPlanCollectionCandidate: {
+            account_id: string;
+            /** Format: date-time */
+            sort_at?: string;
+            /** @enum {string} */
+            sort_source: "recent_business_access" | "credential_verified" | "none";
+            student_no: string;
+        };
+        AcademicTrainingPlanCollectionFile: {
+            download_url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        AcademicTrainingPlanCollectionFileResponseBody: {
+            data: components["schemas"]["AcademicTrainingPlanCollectionFile"];
+            request_id: string;
+        };
+        AcademicTrainingPlanCollectionGroup: {
+            archived: boolean;
+            /** Format: int32 */
+            cohort_year: number;
+            college?: string;
+            group_key: string;
+            major: string;
+            requires_review: boolean;
+        };
+        AcademicTrainingPlanCollectionGroupPage: {
+            items: components["schemas"]["AcademicTrainingPlanCollectionGroup"][];
+            next_page_token?: string;
+        };
+        AcademicTrainingPlanGroupPageResponseBody: {
+            data: components["schemas"]["AcademicTrainingPlanCollectionGroupPage"];
+            request_id: string;
+        };
+        AcademicTrainingPlanGroupProgress: {
+            archive_error_code?: string;
+            /** Format: uint64 */
+            candidate_count: number;
+            /** Format: uint64 */
+            candidate_index: number;
+            /** Format: int32 */
+            cohort_year: number;
+            group_key: string;
+            major: string;
+            /** @enum {string} */
+            state: "no_candidate" | "queued" | "running" | "awaiting_files" | "succeeded" | "failed" | "needs_attention" | "canceled";
+        };
+        AcademicTrainingPlanGroupProgressResponseBody: {
+            data: components["schemas"]["AcademicTrainingPlanGroupProgress"][];
+            request_id: string;
+        };
+        AcademicTrainingPlanGroupSelection: {
+            account_ids?: string[];
+            /** Format: int32 */
+            cohort_year: number;
+            group_key: string;
+            major: string;
+        };
         AcademicIdentity: {
             /** Format: date-time */
             created_at: string;
@@ -16084,6 +16705,69 @@ export interface components {
                 "application/json": components["schemas"]["AcademicCredentialHostingTaskResponseBody"];
             };
         };
+        /** @description 成绩排名结果 */
+        RankingComputeRankingResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingComputeRankingResponseEnvelope"];
+            };
+        };
+        /** @description 成绩排名结果 */
+        RankingGetActualMajorResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingGetActualMajorResponseEnvelope"];
+            };
+        };
+        /** @description 成绩排名结果 */
+        RankingGetRankingOptionsResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingGetRankingOptionsResponseEnvelope"];
+            };
+        };
+        /** @description 成绩排名结果 */
+        RankingListActualMajorCandidatesResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingListActualMajorCandidatesResponseEnvelope"];
+            };
+        };
+        /** @description 成绩排名结果 */
+        RankingListRankingCoursesResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingListRankingCoursesResponseEnvelope"];
+            };
+        };
+        /** @description 投影重建进度 */
+        RankingRebuildResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingRebuildEnvelope"];
+            };
+        };
+        /** @description 成绩排名结果 */
+        RankingSaveActualMajorResponseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RankingSaveActualMajorResponseEnvelope"];
+            };
+        };
         /** @description 课程通过率分页 */
         AcademicCoursePassRatePageResponse: {
             headers: {
@@ -16129,6 +16813,15 @@ export interface components {
                 "application/json": components["schemas"]["AcademicStatisticsRunAcceptedResponseBody"];
             };
         };
+        /** @description 教务专业资料快照 */
+        AcademicStudentProfileResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicStudentProfileResponseBody"];
+            };
+        };
         /** @description 教务同步批次分页 */
         AcademicSyncBatchPageResponse: {
             headers: {
@@ -16163,6 +16856,51 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AcademicSyncTaskPageResponseBody"];
+            };
+        };
+        /** @description 本科培养方案采集响应 */
+        AcademicTrainingPlanCandidatesResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanCandidatesResponseBody"];
+            };
+        };
+        /** @description 本科培养方案采集响应 */
+        AcademicTrainingPlanCollectedDetailResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanCollectedDetailResponseBody"];
+            };
+        };
+        /** @description 本科培养方案采集响应 */
+        AcademicTrainingPlanCollectionFileResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanCollectionFileResponseBody"];
+            };
+        };
+        /** @description 本科培养方案采集响应 */
+        AcademicTrainingPlanGroupPageResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanGroupPageResponseBody"];
+            };
+        };
+        /** @description 培养方案批次分组结果 */
+        AcademicTrainingPlanGroupProgressResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanGroupProgressResponseBody"];
             };
         };
         /** @description 校园身份认证材料上传结果 */
@@ -19534,6 +20272,146 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    GetRankingActualMajor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RankingGetActualMajorResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    SaveRankingActualMajor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RankingSaveInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["RankingSaveActualMajorResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ListRankingActualMajorCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RankingListActualMajorCandidatesResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ComputeRanking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RankingComputeInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["RankingComputeRankingResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ListRankingCourses: {
+        parameters: {
+            query?: {
+                scope?: string;
+                mode?: string;
+                periods?: string;
+                course_type?: string;
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RankingListRankingCoursesResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    GetRankingOptions: {
+        parameters: {
+            query?: {
+                scope?: string;
+                mode?: string;
+                periods?: string;
+                course_type?: string;
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RankingGetRankingOptionsResponseResult"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    RebuildAcademicRankingProjection: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Rebuild-Request-ID": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RankingRebuildResult"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     ListAcademicCoursePassRates: {
         parameters: {
             query?: {
@@ -19644,10 +20522,24 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    GetAcademicStudentProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicStudentProfileResponse"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     ListAdminAcademicSyncBatches: {
         parameters: {
             query?: {
-                purpose?: "grades" | "course_selections" | "courses" | "exams";
+                purpose?: "grades" | "course_selections" | "courses" | "exams" | "student_profile" | "training_plan";
                 education_level?: "undergraduate" | "graduate";
                 state?: "preparing" | "queued" | "running" | "awaiting_archive" | "partially_succeeded" | "succeeded" | "failed" | "canceling" | "canceled" | "needs_attention";
                 page?: number;
@@ -19764,6 +20656,41 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    ListAdminAcademicTrainingPlanBatchGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicTrainingPlanGroupProgressResponse"];
+            404: components["responses"]["Error"];
+        };
+    };
+    RetryAdminAcademicTrainingPlanFiles: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                batch_id: string;
+                group_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["AcademicTrainingPlanGroupProgressResponse"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     CreateAdminAcademicSyncPreview: {
         parameters: {
             query?: never;
@@ -19798,6 +20725,118 @@ export interface operations {
         responses: {
             200: components["responses"]["AcademicSyncPreviewResponse"];
             404: components["responses"]["Error"];
+        };
+    };
+    GetAdminAcademicStudentProfile: {
+        parameters: {
+            query: {
+                education_level: "undergraduate" | "graduate";
+                student_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicStudentProfileResponse"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    CreateAdminAcademicTrainingPlanBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicTrainingPlanCollectionBatchInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["AcademicSyncBatchResponse"];
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ListAdminAcademicTrainingPlanGroups: {
+        parameters: {
+            query?: {
+                college?: string;
+                major?: string;
+                cohort_year?: number;
+                page_token?: string;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicTrainingPlanGroupPageResponse"];
+            400: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    GetAdminAcademicTrainingPlanDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicTrainingPlanCollectedDetailResponse"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ListAdminAcademicTrainingPlanCandidates: {
+        parameters: {
+            query: {
+                major: string;
+                cohort_year: number;
+            };
+            header?: never;
+            path: {
+                group_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicTrainingPlanCandidatesResponse"];
+            400: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    GetAdminAcademicTrainingPlanFile: {
+        parameters: {
+            query: {
+                kind: "html" | "pdf";
+            };
+            header?: never;
+            path: {
+                group_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcademicTrainingPlanCollectionFileResponse"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     GetAcademicVerification: {
