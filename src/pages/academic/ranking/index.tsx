@@ -114,6 +114,7 @@ export default function RankingPage() {
     'main',
   )
   const [typeDraft, setTypeDraft] = useState<TypeRule>()
+  const editorScope = useRef<{ courses?: string; view?: string }>()
   const majorRevision = useRef('0')
   const [mergeTarget, setMergeTarget] = useState('')
   const [courseOverrides, setCourseOverrides] = useState<NonNullable<Rules['type_overrides']>>([])
@@ -256,15 +257,23 @@ export default function RankingPage() {
     setResult(undefined)
     setError('')
   }
-  const saveRules = (key: string, next: Rules) => {
-    if (!key || mappingDraft.current?.pending) return
-    Taro.setStorageSync(key, { mapping_version: mappingDraft.current?.version || '', rules: next } satisfies RankingDraft)
+  const saveRules = (key: string, next: Rules, confirmMapping = false) => {
+    if (!key || mappingDraft.current?.pending && !confirmMapping) return
+    try {
+      Taro.setStorageSync(key, { mapping_version: mappingDraft.current?.version || '', rules: next } satisfies RankingDraft)
+    } catch { throw new Error('设置未保存，请检查设备存储空间后重试') }
   }
   const change = (next: Rules) => {
+    try {
+      // 先保存再发布配置，写入失败时保留原规则和编辑草稿。
+      saveRules(draftKey(), next)
+    } catch {
+      setError('设置未保存，请检查设备存储空间后重试')
+      return false
+    }
     invalidate()
     setRules(next)
-    const key = draftKey()
-    saveRules(key, next)
+    return true
   }
   const load = async (
     nextScope = scope,
@@ -288,6 +297,13 @@ export default function RankingPage() {
     try {
       const own = await rankingRepository.profile(() => currentRequest(request, identity))
       if (!currentRequest(request, identity)) return false
+      const credential = loadAcademicCredential(getActiveAcademicUserId())
+      const boundIdentityChanged = own.available && (credential.studentNo.trim() !== own.student_no ||
+        credential.educationLevel !== own.education_level)
+      if (boundIdentityChanged || profileRef.current && !sameStudentIdentity(profileRef.current, own)) {
+        rejectChangedIdentity()
+        return false
+      }
       setProfile(own)
       if (!own.available) { setOptions(undefined); return false }
       if (minimumObservedAt && (!own.observed_at || Date.parse(own.observed_at) < Date.parse(minimumObservedAt))) {
@@ -336,6 +352,19 @@ export default function RankingPage() {
       const confirmed = confirmationKey ? Taro.getStorageSync<unknown>(confirmationKey) : undefined
       const needsPrompt = pendingMigration || needsCoursesConfirmation(confirmed, coursesVersion, legacyDrafts.current.has(key), seenCourseScopes.current.get(memoryKey))
       const next = reconcileRankingScope({ ...previous, period: effectivePeriod }, data, keys)
+      saveRules(key, next)
+      // 编辑快照属于打开时的课程范围，范围更新后必须重新打开编辑。
+      const editingScopeChanged = (panel === 'type' || panel === 'courses') &&
+        !!editorScope.current && (editorScope.current.courses !== coursesVersion ||
+          editorScope.current.view !== data.versions?.view_version)
+      if (editingScopeChanged) {
+        setPanel('main')
+        setTypeDraft(undefined)
+        setCourses([])
+        setExcluded([])
+        setCourseOverrides([])
+        setError('课程范围已更新，尚未保存的编辑已放弃，请重新选择课程')
+      }
       setResult(undefined)
       setMajorSelection(actual?.selection)
       majorRevision.current = String(actual?.selection?.revision || 0)
@@ -349,7 +378,6 @@ export default function RankingPage() {
         setError('已移除当前范围中不再可见的课程设置，请确认后计算')
       }
       if (removedPeriods) setError('已移除不支持的统计期，请确认范围后计算')
-      saveRules(key, next)
       return true
     } catch (e) {
       if (currentRequest(request, identity)) {
@@ -624,12 +652,14 @@ export default function RankingPage() {
         if (!ownsCalculation()) return
         if (!confirmation.confirm) { setError('课程范围尚未确认，请先核对课程设置'); return }
       }
-      if (mappingDraft.current?.pending) {
+      const confirmingMapping = !!mappingDraft.current?.pending
+      if (confirmingMapping) saveRules(draftKey(), rules, true)
+      if (courseConfirmation.key) Taro.setStorageSync(courseConfirmation.key, courseConfirmation.version)
+      // 所有持久化完成后再发布确认状态，失败重试仍须重新确认。
+      if (confirmingMapping && mappingDraft.current) {
         mappingDraft.current.pending = false
-        saveRules(draftKey(), rules)
         setMappingNotice('')
       }
-      if (courseConfirmation.key) Taro.setStorageSync(courseConfirmation.key, courseConfirmation.version)
       legacyDrafts.current.delete(draftKey())
       seenCourseScopes.current.set(courseConfirmation.memoryKey, { version: courseConfirmation.version, needsPrompt: false })
       setCourseConfirmation({ ...courseConfirmation, needsPrompt: false })
@@ -763,8 +793,7 @@ export default function RankingPage() {
     const selection = selectRankingPeriod(rules, period)
     setPendingPeriod(selection.pending)
     if (selection.pending) return
-    change(selection.rules)
-    void load(scope, period)
+    if (change(selection.rules)) void load(scope, period)
   }
 
   return (
@@ -907,6 +936,7 @@ export default function RankingPage() {
                   key={t.course_type}
                   onClick={() => {
                     if (busy) return
+                    editorScope.current = { courses: options.visible_courses_version, view: options.versions?.view_version }
                     setTypeDraft({ ...t }); setMergeTarget(rules.type_merges?.find(m => m.source_types?.includes(t.course_type || ''))?.target_type || ''); setQuery('')
                     setPanel('type')
                   }}
@@ -1163,7 +1193,9 @@ export default function RankingPage() {
             </Button>
             <Button
               hoverClass='none'
+              disabled={busy || !options}
               onClick={() => {
+                if (busy || !options) return
                 if (
                   !mergeTarget && typeDraft.enabled && typeDraft.selection !== 'all' &&
                   !hasCourseLimit(typeDraft)
@@ -1176,14 +1208,13 @@ export default function RankingPage() {
                   setError('课程类型不能循环合并，请重新选择')
                   return
                 }
-                change({
+                if (change({
                   ...rules,
                   type_merges: flattenTypeMerges(candidateMerges),
                   course_types: rules.course_types?.map((t) =>
                     t.course_type === typeDraft.course_type ? typeDraft : t,
                   ),
-                })
-                setPanel('main')
+                })) setPanel('main')
               }}
             >
               保存类型设置
@@ -1257,9 +1288,10 @@ export default function RankingPage() {
             </Text>
             <Button
               hoverClass='none'
+              disabled={busy || !options}
               onClick={() => {
-                change({ ...rules, excluded_course_keys: excluded, type_overrides: courseOverrides })
-                setPanel('type')
+                if (busy || !options) return
+                if (change({ ...rules, excluded_course_keys: excluded, type_overrides: courseOverrides })) setPanel('type')
               }}
             >
               保存课程选择

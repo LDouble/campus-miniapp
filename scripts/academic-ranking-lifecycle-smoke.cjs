@@ -99,7 +99,7 @@ const dependencies = {
   } },
   '../../../api/academic-credential': {
     getActiveAcademicUserId: () => page.user,
-    loadAcademicCredential: () => ({ identityScopeToken: page.missingToken ? '' : String(page.revision) }),
+    loadAcademicCredential: () => ({ studentNo: String(page.revision), educationLevel: 'undergraduate', identityScopeToken: page.missingToken ? '' : String(page.revision) }),
     getCredentialRevision: () => page.revision,
     subscribeAcademicCredential: listener => {
       const owner = page
