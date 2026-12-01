@@ -138,6 +138,7 @@ async function testStableRankingScope() {
   }
   const coherent = await readStableRankingScope(source, 'enrollment', {mode:'since_enrollment'}, 'undergraduate', () => savedScope, () => true)
   assert.equal(coherent.options.versions?.view_version,'v2')
+  assert.equal(attemptOptions,3,'读取课程列表时仍应在交付前核对一次 options 版本')
   assert.deepEqual(reconcileRankingScope(coherent.previous,coherent.options,coherent.keys).excluded_course_keys,['X'])
   assert.deepEqual(savedScope.excluded_course_keys,['X'])
   let calls = 0
@@ -152,8 +153,15 @@ async function testStableRankingScope() {
     async options(){finishingCalls++;return {course_types:[],versions:{view_version:finishingCalls===1?'old':'new'}}},
     async courses(){throw new Error('没有单课配置，不应读取课程列表')},
   },'enrollment',{mode:'since_enrollment'},'undergraduate',()=>({...defaults,excluded_course_keys:[]}),()=>true)
-  assert.equal(finalVersion.options.versions?.view_version,'new')
-  assert.equal(finishingCalls,4)
+  assert.equal(finalVersion.options.versions?.view_version,'old')
+  assert.equal(finishingCalls,1,'没有单课设置时进入页面只应读取一次 options')
+  let discoveryCalls = 0
+  const discovery = await readStableRankingScope({
+    async options(){discoveryCalls++;return {terms:[{term_code:'2025-2026-2',own_has_grades:true}],course_types:[],versions:{view_version:'same'}}},
+    async courses(){throw new Error('未配置单课，不应读取课程列表')},
+  },'enrollment',undefined,'undergraduate',()=>({...defaults,excluded_course_keys:[]}),()=>true)
+  assert.deepEqual(discovery.period?.term_codes,['2025-2026-2'])
+  assert.equal(discoveryCalls,2,'首次发现本人最新学期后需要按该学期再取一次选项')
   await assert.rejects(() => readStableRankingScope({
     async options(){return {course_types:[]}}, async courses(){return {courses:[]}},
   },'enrollment',{mode:'since_enrollment'},'undergraduate',()=>savedScope,()=>true),/版本缺失/)

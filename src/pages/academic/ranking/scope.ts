@@ -35,7 +35,9 @@ export async function readStableRankingScope(
     ])
     const types = options.course_types || []
     let changed = false
+    let readCourseLists = false
     for (let start = 0; start < types.length && needed.size; start += 3) {
+      readCourseLists = true
       const lists = await Promise.all(types.slice(start, start + 3).map(type =>
         source.courses(scope, period, type.course_type || '', isScopeCurrent)))
       if (lists.some(list => list.versions?.view_version !== version)) { changed = true; break }
@@ -46,6 +48,8 @@ export async function readStableRankingScope(
       }
     }
     if (changed) continue
+    // 没有跨接口读取课程清单时，第一次选项响应就是完整范围，无需再请求一次。
+    if (!readCourseLists) return { options, period, previous, keys }
     const verified = await source.options(scope, period, isScopeCurrent)
     if (verified.versions?.view_version !== version) continue
     return { options, period, previous, keys }
