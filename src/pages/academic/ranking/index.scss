@@ -254,6 +254,20 @@
   color: var(--campus-primary-strong);
   font-weight: 600;
 }
+.ranking-year-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.ranking-page .ranking-year-filter {
+  flex: 0 0 auto;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12rpx 24rpx;
+}
 .ranking-result-course {
   border-bottom: 1rpx solid var(--campus-border);
 }

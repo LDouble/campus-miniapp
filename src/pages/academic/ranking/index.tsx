@@ -19,7 +19,7 @@ import {
 import { readRankingDraft, rankingMappingNotice, type RankingDraft, reconcileRankingScope, restoreRankingRules, selectAttemptPreset, resolvedType, flattenTypeMerges, restoreProfileTask, hasCourseLimit, type StoredProfileTask, effectiveTypeRules, validSpecificTerm, rankingAcademicYears, selectRankingPeriod, displayRankingScore, incompletePeriod, displayCourseContribution, sanitizeRankingPeriod, sameStudentProfile, sameStudentIdentity, rankingTypeWeightError, distributeRankingTypeWeights } from './draft'
 import { readStableRankingScope } from './scope'
 import { rankingCoursesScopeKey, needsCoursesConfirmation } from './confirmation'
-import { rankingClassTree } from './class-tree'
+import { rankingClassTree, rankingClassYears } from './class-tree'
 import './index.scss'
 
 const attemptChoices = [
@@ -128,6 +128,7 @@ export default function RankingPage() {
   const [excluded, setExcluded] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [majorQuery, setMajorQuery] = useState('')
+  const [majorYear, setMajorYear] = useState('')
   const [expandedCollege, setExpandedCollege] = useState('')
   const [typeQuery, setTypeQuery] = useState('')
   const [majorSelection, setMajorSelection] = useState<Awaited<ReturnType<typeof rankingRepository.actualMajor>>['selection']>()
@@ -198,6 +199,7 @@ export default function RankingPage() {
     setMajorSelection(undefined)
     setExpandedCollege('')
     setMajorQuery('')
+    setMajorYear('')
     setCourseConfirmation(undefined)
     setProfileTask(undefined)
     setProfileIncomplete(false)
@@ -242,6 +244,7 @@ export default function RankingPage() {
     setMajorSelection(undefined)
     setExpandedCollege('')
     setMajorQuery('')
+    setMajorYear('')
     setCourseConfirmation(undefined)
     setProfileTask(undefined)
     setPendingPeriod(undefined)
@@ -455,6 +458,7 @@ export default function RankingPage() {
       setMajorSelection(undefined)
       setExpandedCollege('')
       setMajorQuery('')
+      setMajorYear('')
       setCourseConfirmation(undefined)
       activeCalculation.current = undefined
       legacyDrafts.current.clear()
@@ -614,13 +618,15 @@ export default function RankingPage() {
       setMajorSelection(current.selection)
       setCandidates(next)
       setMajorQuery('')
+      setMajorYear('')
       setExpandedCollege(next.find(c => c.group_key === current.selection?.target_group_key)?.college?.trim() || '')
       setPanel('major')
     } catch (e) {
       if (currentRequest(request, identity)) setError(message(e))
     } finally { if (currentRequest(request, identity)) setBusy(false) }
   }
-  const majorGroups = rankingClassTree(candidates, majorQuery)
+  const majorGroups = rankingClassTree(candidates, majorQuery, majorYear)
+  const majorYears = rankingClassYears(candidates)
   const completeMajorGroups = rankingClassTree(candidates)
   const updateType = (key: keyof TypeRule, value: string | number | boolean) =>
     setTypeDraft((d) => d && { ...d, [key]: value === '' && (key === 'credit_limit' || key === 'contribution_limit') ? undefined : value })
@@ -1237,12 +1243,19 @@ export default function RankingPage() {
               onInput={e => {
                 const value = e.detail.value
                 setMajorQuery(value)
-                setExpandedCollege(rankingClassTree(candidates, value)[0]?.college || '')
+                setExpandedCollege(rankingClassTree(candidates, value, majorYear)[0]?.college || '')
               }}
             />
-            <Text className='ranking-muted'>先展开学院，再选择实际修读班级。是否可选仍按修读课程校验。</Text>
+            <View className='ranking-year-filters'>
+              {majorYears.map(year => <Button key={year.value || 'all'} hoverClass='none' disabled={busy} className={`ranking-filter ranking-year-filter${majorYear === year.value ? ' ranking-filter--active' : ''}`} onClick={() => {
+                setMajorYear(year.value)
+                setExpandedCollege(rankingClassTree(candidates, majorQuery, year.value)[0]?.college || '')
+              }}
+              >{year.label}</Button>)}
+            </View>
+            <Text className='ranking-muted'>可选择不同年级的班级。先展开学院，再选择班级，是否可选仍按修读课程校验。</Text>
             <Button hoverClass='none' disabled={busy} onClick={() => void saveMajor('')}>同学籍（不单独设置）{!majorSelection?.target_group_key ? ' · 当前选择' : ''}</Button>
-            {majorGroups.length === 0 && <Text className='ranking-muted'>{majorQuery.trim() ? '没有匹配的学院或班级，请调整搜索词' : candidates.length && !completeMajorGroups.length ? '班级信息暂未更新，请重新加载后再选择' : '暂无可选班级，请稍后重新加载'}</Text>}
+            {majorGroups.length === 0 && <Text className='ranking-muted'>{majorQuery.trim() || majorYear ? '没有匹配的学院或班级，请调整搜索词或年级' : candidates.length && !completeMajorGroups.length ? '班级信息暂未更新，请重新加载后再选择' : '暂无可选班级，请稍后重新加载'}</Text>}
             {majorGroups.map(({ college, classes }) => (
               <View key={college} className='ranking-college'>
                 <Button hoverClass='none' className='ranking-college-toggle' disabled={busy} onClick={() => setExpandedCollege(expandedCollege === college ? '' : college)}>

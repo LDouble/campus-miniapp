@@ -55,6 +55,7 @@ const repository = {
     return { selection: page.majorSelection }
   },
   candidates: async () => {
+    page.majorCandidateReads = (page.majorCandidateReads || 0) + 1
     if (page.majorCandidatesFailure) throw new Error('班级加载失败')
     if (page.delayMajorCandidates) return new Promise(resolve => { page.respondMajorCandidates = () => resolve({ candidates: page.majorCandidates }) })
     return { candidates: page.majorCandidates || [{
@@ -357,6 +358,53 @@ async function checkClassTree() {
     button('重新加载班级')
     for (const state of page.slots) state.value?.cleanup?.()
   }
+}
+
+async function checkClassYearFilter() {
+  const { rankingClassTree, rankingClassYears } = require('../src/pages/academic/ranking/class-tree')
+  const candidates = [
+    { group_key: 'year-23', college: '甲学院', class_name: '法学23', eligible: true },
+    { group_key: 'year-24', college: '甲学院', class_name: '法学24', eligible: true },
+    { group_key: 'no-year', college: '甲学院', class_name: '实验班', eligible: true },
+    { group_key: 'invalid', label: '乙学院 · 旧班级25', eligible: true },
+  ]
+  assert.deepEqual(rankingClassYears(candidates).map(year => year.label), ['全部年级', '24级', '23级', '未标注年级'])
+  assert.equal(rankingClassTree(candidates)[0].classes.length, 3, '默认保留所有年级与无年份班级')
+  assert.deepEqual(rankingClassTree(candidates, '甲学院', '23')[0].classes.map(c => c.group_key), ['year-23'])
+  page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1,
+    majorSelection: { target_group_key: 'year-24', revision: 7 }, majorCandidates: candidates }
+  await openClassTree()
+  button('法学23'); button('法学24 · 当前选择'); button('实验班')
+  const reads = page.majorCandidateReads
+  button('23级').props.onClick(); render()
+  button('法学23')
+  assert.ok(!text(page.tree).includes('法学24') && !text(page.tree).includes('实验班'))
+  assert.equal(page.majorSaveCalls, undefined, '筛选年级不能修改已选班级')
+  button('未标注年级').props.onClick(); render()
+  button('实验班')
+  assert.ok(!text(page.tree).includes('法学23'))
+  button('全部年级').props.onClick(); render()
+  button('法学24 · 当前选择')
+  const input = () => flatten(page.tree).find(node => node.type === 'Input' && node.props.placeholder === '搜索学院或班级')
+  input().props.onInput({ detail: { value: '法学24' } }); render()
+  button('23级').props.onClick(); render()
+  assert.ok(text(page.tree).includes('没有匹配的学院或班级'))
+  button('全部年级').props.onClick(); render()
+  button('法学24 · 当前选择')
+  input().props.onInput({ detail: { value: '' } }); render()
+  button('23级').props.onClick(); render()
+  assert.equal(page.majorCandidateReads, reads, '年级筛选只操作本地列表，不新增接口请求')
+  await button('法学23').props.onClick(); await settle()
+  assert.deepEqual(page.majorSaveCalls, [{ target: 'year-23', revision: '7' }], '筛选后保存原始 group_key')
+  await button('修改修读班级').props.onClick(); render()
+  assert.ok(flatten(page.tree).find(node => node.type === 'Button' && text(node) === '全部年级').props.className.includes('ranking-filter--active'), '重新打开默认显示全部年级')
+  button('法学23 · 当前选择'); button('法学24'); button('实验班')
+  page.revision++
+  for (const listener of page.credentialListeners) listener()
+  render()
+  assert.ok(!text(page.tree).includes('法学23'), '身份变化清除跨年级候选')
+  for (const state of page.slots) state.value?.cleanup?.()
+  console.log('通过：全年级默认展示、年级筛选、无年份班级、搜索组合、原键保存与身份隔离')
 }
 
 async function checkMappingDraft() {
@@ -758,6 +806,7 @@ async function main() {
   await checkMappingDraft()
   await checkMajorFeedback()
   await checkClassTree()
+  await checkClassYearFilter()
   for (const identity of ['', '教务换绑', '平台换号']) {
     for (const responseFirst of [true, false]) await check(responseFirst, identity)
   }
