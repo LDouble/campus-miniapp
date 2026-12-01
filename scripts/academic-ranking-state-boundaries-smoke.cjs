@@ -18,33 +18,33 @@ async function deepInit() {
   render(); page.show(); await settle()
 }
 function deepType() {
-  flatten(page.tree).find(n => n.type === 'View' && n.props?.className === 'ranking-row' && text(n).startsWith('专业课全部计入')).props.onClick()
+  openSection('courses')
+  flatten(page.tree).find(n => n.type === 'Button' && n.props?.className === 'ranking-type-choice' && text(n).startsWith('专业课全部计入')).props.onClick()
   render()
 }
 async function deepStorage() {
   await deepInit()
   page.failRuleStorage = true
   let thrown
-  try { flatten(page.tree).find(n => n.props?.label === '总分怎么算').props.onChange('by_type') } catch (e) { thrown = e.message }
+  try { select('总分怎么算').props.onChange('by_type') } catch (e) { thrown = e.message }
   render()
-  console.log('规则持久化失败:', JSON.stringify({ thrown, surfaced: text(page.tree).includes('设置未保存'), visibleAggregation: flatten(page.tree).find(n => n.props?.label === '总分怎么算').props.value }))
+  console.log('规则持久化失败:', JSON.stringify({ thrown, surfaced: text(page.tree).includes('设置未保存'), visibleAggregation: select('总分怎么算').props.value }))
   assert.equal(thrown, undefined, '存储异常不能逃逸出页面事件')
   assert.ok(text(page.tree).includes('设置未保存'))
-  assert.equal(flatten(page.tree).find(n => n.props?.label === '总分怎么算').props.value, 'combined', '保存失败时保持原配置')
+  assert.equal(select('总分怎么算').props.value, 'combined', '保存失败时保持原配置')
   page.failRuleStorage = false
-  flatten(page.tree).find(n => n.props?.label === '总分怎么算').props.onChange('by_type'); render()
-  assert.equal(flatten(page.tree).find(n => n.props?.label === '总分怎么算').props.value, 'by_type')
+  select('总分怎么算').props.onChange('by_type'); render()
+  assert.equal(select('总分怎么算').props.value, 'by_type')
   assert.ok([...page.storage.values()].some(value => value?.rules?.aggregation === 'by_type'))
   page.unload(); for (const state of page.slots) state.value?.cleanup?.()
 }
 async function deepVisibilityWhileEditing(retryAfterFailure = false) {
   await deepInit(); deepType()
   await button('选择课程').props.onClick(); render()
-  const switches = flatten(page.tree).filter(n => n.type === 'Switch')
-  switches[1].props.onChange({ detail: { value: false } }); render()
+  courseSwitch('测试课B').props.onChange({ detail: { value: false } }); render()
   if (retryAfterFailure) {
     page.hide(); page.profileReadFailure = true; page.show(); await settle()
-    const save = flatten(page.tree).find(n => n.type === 'Button' && text(n) === '保存课程选择')
+    const save = flatten(page.tree).find(n => n.type === 'Button' && text(n) === '保存当前类型的课程选择')
     assert.ok(!save || save.props.disabled, '范围未读成功时不能保存旧快照')
     page.profileReadFailure = false
   }
@@ -69,15 +69,15 @@ async function deepVisibilityWhileEditing(retryAfterFailure = false) {
 async function deepUnchangedEditorAndStorage() {
   await deepInit(); deepType()
   await button('选择课程').props.onClick(); render()
-  flatten(page.tree).filter(n => n.type === 'Switch')[1].props.onChange({detail:{value:false}}); render()
+  courseSwitch('测试课B').props.onChange({detail:{value:false}}); render()
   page.hide(); page.show(); await settle()
   assert.ok(text(page.tree).includes('测试课B'), '相同范围保留编辑列表')
-  assert.equal(flatten(page.tree).filter(n => n.type === 'Switch')[1].props.checked, false, '相同范围保留未保存选择')
+  assert.equal(courseSwitch('测试课B').props.checked, false, '相同范围保留未保存选择')
   page.failRuleStorage = true
   button('保存课程选择').props.onClick(); render()
   assert.ok(text(page.tree).includes('设置未保存'))
-  assert.ok(text(page.tree).includes('保存课程选择'), '失败不离开编辑页')
-  assert.equal(flatten(page.tree).filter(n => n.type === 'Switch')[1].props.checked, false)
+  assert.ok(text(page.tree).includes('保存当前类型的课程选择'), '失败不离开编辑页')
+  assert.equal(courseSwitch('测试课B').props.checked, false)
   page.failRuleStorage = false
   button('保存课程选择').props.onClick(); render()
   button('保存类型设置').props.onClick(); render()
@@ -95,6 +95,7 @@ async function deepMappingStorageRetry(confirmationOnly = false) {
   await button('计算排名').props.onClick(); await settle()
   assert.equal(page.calls, 0, '确认持久化失败不能发计算请求')
   if (!confirmationOnly) assert.equal(page.storage.get(key), stored)
+  openSection('courses')
   assert.ok(text(page.tree).includes('重新核对参与课程'))
   page.failRuleStorage = false; page.failConfirmationStorage = false; page.confirmMigration = false
   await button('计算排名').props.onClick(); await settle()
@@ -127,21 +128,60 @@ async function deepRemoteIdentityWithoutResult() {
   assert.equal(page.calls, 0)
   page.unload(); for (const state of page.slots) state.value?.cleanup?.()
 }
+async function deepPeriodConfirmationIsSingleRead() {
+  await deepInit()
+  const initialReads = page.scopeReads
+  select('统计范围').props.onChange('terms'); render()
+  const periodOption = label => flatten(page.tree).find(node => node.type === 'Button' && node.props?.className?.startsWith('ranking-period-option') && text(node).startsWith(label))
+  periodOption('秋季').props.onClick(); await settle()
+  periodOption('春季').props.onClick(); await settle()
+  assert.equal(page.scopeReads, initialReads, '多选过程只编辑草稿，不请求范围')
+  assert.equal(page.calls, 0)
+  const saved = page.storage.get('academic.ranking.v1.1.1.enrollment')
+  assert.equal(saved.rules.period.mode, 'since_enrollment', '未确认不能覆盖已保存范围')
+  button('确认统计范围').props.onClick(); await settle()
+  assert.equal(page.scopeReads, initialReads + 1, '确认多个学期只读取一次范围')
+  const pending = button('计算排名').props.onClick(); await settle()
+  assert.deepEqual(page.computationRules.period.term_codes, ['2025-2026-2','2025-2026-3'])
+  assert.equal(page.calls, 1)
+  page.respond(); await pending; await settle()
+  page.unload(); for (const state of page.slots) state.value?.cleanup?.()
+  console.log('通过：多选学期不逐次请求、确认后一次读取并按两学期提交计算')
+}
+async function deepPeriodStorageFailureKeepsDraft() {
+  await deepInit()
+  const initialReads = page.scopeReads
+  select('统计范围').props.onChange('terms'); render()
+  const autumn = flatten(page.tree).find(node => node.type === 'Button' && node.props?.className?.startsWith('ranking-period-option') && text(node).startsWith('秋季'))
+  autumn.props.onClick(); render()
+  page.failRuleStorage = true
+  button('确认统计范围').props.onClick(); render()
+  assert.ok(text(page.tree).includes('设置未保存'), '持久化失败需明确提示')
+  assert.ok(text(page.tree).includes('按学期 · 1 个学期'), '持久化失败后保留当前选择')
+  assert.ok(text(page.tree).includes('已选'), '持久化失败后继续展示已选学期')
+  assert.equal(page.scopeReads, initialReads, '持久化失败不能请求新范围')
+  assert.equal(page.storage.get('academic.ranking.v1.1.1.enrollment').rules.period.mode, 'since_enrollment')
+  page.failRuleStorage = false
+  button('确认统计范围').props.onClick(); await settle()
+  assert.equal(page.scopeReads, initialReads + 1, '重试确认后只请求一次新范围')
+  page.unload(); for (const state of page.slots) state.value?.cleanup?.()
+  console.log('通过：统计范围保存失败保留选择，不请求新范围，重试后一次加载')
+}
 async function deepCombinationsAcrossPeriods() {
   for (const mode of ['terms','academic_years','since_enrollment']) {
     await deepInit()
-    const select = label => flatten(page.tree).find(n => n.props?.label === label)
     if (mode !== 'since_enrollment') {
       select('统计范围').props.onChange(mode); render()
-      const row = flatten(page.tree).find(n => n.type === 'View' && n.props?.className === 'ranking-row' && text(n).startsWith(mode === 'terms' ? '秋季' : '2025-2026'))
-      flatten(row).find(n => n.type === 'Switch').props.onChange({detail:{value:true}})
+      const row = flatten(page.tree).find(n => n.type === 'Button' && n.props?.className?.startsWith('ranking-period-option') && text(n).startsWith(mode === 'terms' ? '秋季' : '2025-2026'))
+      row.props.onClick()
       await settle()
       if (mode === 'terms') {
-        const spring = flatten(page.tree).find(n => n.type === 'View' && n.props?.className === 'ranking-row' && text(n).startsWith('春季'))
-        flatten(spring).find(n => n.type === 'Switch').props.onChange({detail:{value:true}})
+        const spring = flatten(page.tree).find(n => n.type === 'Button' && n.props?.className?.startsWith('ranking-period-option') && text(n).startsWith('春季'))
+        spring.props.onClick()
         await settle()
       }
     }
+    if (mode !== 'since_enrollment') { button('确认统计范围').props.onClick(); await settle() }
     select('多次考试怎么算').props.onChange('custom'); render()
     for (const makeup of ['original','actual','pass_line']) for (const retake of ['first','latest','highest','average']) for (const improvement of ['ignore','latest','highest','average']) {
       select('补考').props.onChange(makeup); render()
@@ -158,7 +198,7 @@ async function deepCombinationsAcrossPeriods() {
     page.unload(); for(const state of page.slots) state.value?.cleanup?.()
   }
 }
-(async () => { await deepStorage(); await deepVisibilityWhileEditing(); await deepVisibilityWhileEditing(true); await deepUnchangedEditorAndStorage(); await deepMappingStorageRetry(); await deepMappingStorageRetry(true); await deepRemoteIdentityWithoutResult(); await deepRemoteIdentityFirstMount(); await deepCombinationsAcrossPeriods() })().catch(e => { console.error(e); process.exitCode=1 }).finally(() => { page?.unload?.(); for(const state of page?.slots || []) state.value?.cleanup?.() })
+(async () => { await deepStorage(); await deepVisibilityWhileEditing(); await deepVisibilityWhileEditing(true); await deepUnchangedEditorAndStorage(); await deepMappingStorageRetry(); await deepMappingStorageRetry(true); await deepRemoteIdentityWithoutResult(); await deepRemoteIdentityFirstMount(); await deepPeriodConfirmationIsSingleRead(); await deepPeriodStorageFailureKeepsDraft(); await deepCombinationsAcrossPeriods() })().catch(e => { console.error(e); process.exitCode=1 }).finally(() => { page?.unload?.(); for(const state of page?.slots || []) state.value?.cleanup?.() })
 `
 const loaded = new Module(fixturePath, module)
 loaded.filename = fixturePath

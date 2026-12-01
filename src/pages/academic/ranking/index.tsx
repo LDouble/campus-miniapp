@@ -104,6 +104,11 @@ export default function RankingPage() {
   const [options, setOptions] = useState<Options>()
   const [rules, setRules] = useState<Rules>(initialRules)
   const [pendingPeriod, setPendingPeriod] = useState<Rules['period']>()
+  const [periodDraft, setPeriodDraft] = useState<Rules['period']>()
+  const [expandedSection, setExpandedSection] = useState<'population' | 'period' | 'courses' | 'scoring'>('period')
+  const [showResultCourses, setShowResultCourses] = useState(false)
+  const [expandedResultCourse, setExpandedResultCourse] = useState('')
+  const [resultCourseFilter, setResultCourseFilter] = useState<'included' | 'excluded' | 'review'>('included')
   const [scope, setScope] = useState('enrollment')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -114,6 +119,7 @@ export default function RankingPage() {
     'main',
   )
   const [typeDraft, setTypeDraft] = useState<TypeRule>()
+  const [typeAdvanced, setTypeAdvanced] = useState(false)
   const editorScope = useRef<{ courses?: string; view?: string }>()
   const majorRevision = useRef('0')
   const [mergeTarget, setMergeTarget] = useState('')
@@ -179,7 +185,12 @@ export default function RankingPage() {
     setResult(undefined)
     setRules(initialRules)
     setPendingPeriod(undefined)
+    setPeriodDraft(undefined)
+    setExpandedSection('period')
+    setShowResultCourses(false)
+    setExpandedResultCourse('')
     setTypeDraft(undefined)
+    setTypeAdvanced(false)
     setCourses([])
     setExcluded([])
     setCourseOverrides([])
@@ -219,6 +230,11 @@ export default function RankingPage() {
     setPendingProfileUpdate(undefined)
     setResult(undefined)
     setTypeDraft(undefined)
+    setTypeAdvanced(false)
+    setPeriodDraft(undefined)
+    setExpandedSection('period')
+    setShowResultCourses(false)
+    setExpandedResultCourse('')
     setCourses([])
     setExcluded([])
     setCourseOverrides([])
@@ -289,6 +305,7 @@ export default function RankingPage() {
     setOptions(undefined)
     setCourseConfirmation(undefined)
     setResult(undefined)
+    setPeriodDraft(undefined)
     setBusy(true)
     setError('')
     setProfileIncomplete(false)
@@ -330,6 +347,7 @@ export default function RankingPage() {
         if (!currentRequest(request, identity)) return false
         setOptions(data)
         setPendingPeriod(effectivePeriod)
+        setExpandedSection('period')
         setRules(previous)
         setMajorSelection(actual?.selection)
         majorRevision.current = String(actual?.selection?.revision || 0)
@@ -423,7 +441,12 @@ export default function RankingPage() {
       setResult(undefined)
       setRules(initialRules)
       setPendingPeriod(undefined)
+      setPeriodDraft(undefined)
+      setExpandedSection('period')
+      setShowResultCourses(false)
+      setExpandedResultCourse('')
       setTypeDraft(undefined)
+      setTypeAdvanced(false)
       setCourses([])
       setExcluded([])
       setCourseOverrides([])
@@ -610,6 +633,7 @@ export default function RankingPage() {
     const types = effectiveTypes
     if (!types.some((t) => t.enabled)) {
       setError('请至少保留一个参与类型')
+      setExpandedSection('courses')
       return
     }
     if (rules.period?.mode === 'terms' && !rules.period.term_codes?.length) {
@@ -626,6 +650,7 @@ export default function RankingPage() {
     const weightError = rankingTypeWeightError(rules)
     if (weightError) {
       setError(weightError)
+      setExpandedSection('scoring')
       return
     }
     if (!courseConfirmation) { setError('请重新加载并确认课程范围'); return }
@@ -670,7 +695,12 @@ export default function RankingPage() {
         ownsCalculation,
       )
       await waitForPage()
-      if (ownsCalculation()) setResult(data)
+      if (ownsCalculation()) {
+        setResult(data)
+        setShowResultCourses(false)
+        setExpandedResultCourse('')
+        try { void Promise.resolve(Taro.pageScrollTo({ scrollTop: 0, duration: 200 })).catch(() => undefined) } catch { /* 页面离开时不影响已完成的计算。 */ }
+      }
     } catch (e) {
       await waitForPage()
       if (!ownsCalculation()) return
@@ -727,6 +757,11 @@ export default function RankingPage() {
     if (panel !== 'main') { void leavePanel(); return }
     if (Taro.getCurrentPages().length > 1) void Taro.navigateBack()
     else void Taro.reLaunch({ url: '/pages/index/index' })
+  }
+  const returnToGrades = () => {
+    const pages = Taro.getCurrentPages()
+    if (pages[pages.length - 2]?.route === 'pages/academic/grades/index') void Taro.navigateBack()
+    else void Taro.redirectTo({ url: '/pages/academic/grades/index' })
   }
   const reloadSettings = async () => {
     if (busy) return
@@ -787,350 +822,233 @@ export default function RankingPage() {
   const visibleCourses = courses.filter((c) =>
     `${c.course_name} ${c.course_code}`.includes(query),
   )
-  const displayPeriod = pendingPeriod || rules.period
+  const savedPeriod = pendingPeriod || rules.period
+  const displayPeriod = periodDraft || savedPeriod
+  const periodLabel = displayPeriod?.mode === 'since_enrollment' ? '入学以来'
+    : displayPeriod?.mode === 'academic_years' ? `按学年 · ${displayPeriod.academic_years?.length || 0} 个学年`
+      : `按学期 · ${displayPeriod?.term_codes?.length || 0} 个学期`
+  const periodDirty = !!periodDraft && JSON.stringify(periodDraft) !== JSON.stringify(savedPeriod)
   const applyPeriod = (period: Rules['period']) => {
-    invalidate()
     const selection = selectRankingPeriod(rules, period)
-    setPendingPeriod(selection.pending)
-    if (selection.pending) return
-    if (change(selection.rules)) void load(scope, period)
+    if (selection.pending) {
+      setPendingPeriod(selection.pending)
+      return true
+    }
+    if (!change(selection.rules)) return false
+    setPendingPeriod(undefined)
+    void load(scope, period)
+    return true
   }
+  const confirmPeriod = () => {
+    const next = periodDraft || savedPeriod
+    if (incompletePeriod(next)) {
+      setError(next?.mode === 'academic_years' ? '请至少选择一个学年' : '请至少选择一个学期')
+      return
+    }
+    if (periodDirty && !applyPeriod(next)) return
+    setError('')
+    setPeriodDraft(undefined)
+    setExpandedSection('courses')
+  }
+  const filteredResultCourses = (result?.courses || []).filter(course =>
+    resultCourseFilter === 'review' ? !!course.reason?.includes('待核对')
+      : resultCourseFilter === 'included' ? !!course.included
+        : !course.included && !course.reason?.includes('待核对'),
+  )
+  const includedCount = (result?.courses || []).filter(course => course.included).length
+  const reviewCount = (result?.courses || []).filter(course => course.reason?.includes('待核对')).length
+  const sessionExpired = error.includes('登录会话已变化')
 
   return (
     <View className='ranking-page'>
       <CustomNavbar title='我的排名' showBack onBack={goBack} />
       <View className='ranking-content'>
-        {error && !trainingNotEligible && !identityRequiresVerification && (
+        {error && !sessionExpired && !trainingNotEligible && !identityRequiresVerification && (
           <View className='ranking-notice'>
             <Text>{error}</Text>
-            <Button hoverClass='none' disabled={busy} onClick={() => void reloadSettings()}>
-              重新加载
-            </Button>
+            <Button className='ranking-action-link' hoverClass='none' onClick={() => setError('')}>知道了</Button>
           </View>
         )}
         {!options && !profile ? (
-          <View className='ranking-card'>
-            <Text>{identityRequiresVerification ? '教务身份已变化，请重新验证绑定' : busy ? '正在获取排名设置…' : '获取学籍后即可设置排名'}</Text>
+          <View className='ranking-card ranking-state-card'>
+            <Text className='ranking-state-step'>成绩排名 · {sessionExpired ? '会话已更新' : '准备中'}</Text>
+            <Text className='ranking-state-title'>{sessionExpired ? '请从成绩页重新进入' : identityRequiresVerification ? '教务身份需要重新确认' : busy ? '正在读取你的学籍' : '先获取学籍，再开始排名'}</Text>
+            <Text className='ranking-state-description'>{sessionExpired ? '登录会话已变化。返回成绩页后重新打开排名，就能读取当前账号的数据。' : identityRequiresVerification ? '教务身份已变化，请重新验证绑定后继续设置排名。' : busy ? '稍等片刻，正在准备可选的班级、课程和统计范围。' : '确认教务绑定后，就能按班级和课程规则试算名次。'}</Text>
             <Button
+              className='ranking-action-primary'
               hoverClass='none'
-              onClick={() =>
-                Taro.navigateTo({ url: '/pages/academic-verification/index' })
-              }
+              onClick={() => sessionExpired ? returnToGrades() : void Taro.navigateTo({ url: '/pages/academic-verification/index' })}
             >
-              查看教务绑定
+              {sessionExpired ? '返回成绩页' : identityRequiresVerification ? '重新验证教务绑定' : '查看教务绑定'}
             </Button>
           </View>
         ) : !options || !profile?.available ? (
-          <View className='ranking-card'>
-            <Text>{trainingNotEligible ? '进修生硕士不参与本项排名' : profileIncomplete ? '学籍资料不完整，请更新学籍信息后重试' : profile?.available ? '排名设置暂不可用，请重新加载' : '还没有当前身份的学籍信息'}</Text>
+          <View className='ranking-card ranking-state-card'>
+            <Text className='ranking-state-step'>成绩排名 · 学籍状态</Text>
+            <Text className='ranking-state-title'>{trainingNotEligible ? '当前暂不参与排名' : profileIncomplete ? '学籍资料还不完整' : profile?.available ? '排名设置暂不可用' : '还没有当前身份的学籍信息'}</Text>
+            <Text className='ranking-state-description'>{trainingNotEligible ? '进修生硕士目前不在本项排名范围内。' : profileIncomplete ? '更新学籍信息后，再来选择统计范围。' : profile?.available ? '重新加载班级和课程范围后可以继续。' : '先获取学籍信息，系统会准备对应的排名人群。'}</Text>
             {trainingNotEligible ? null : profile?.available && !profileIncomplete ? (
-              <Button hoverClass='none' disabled={busy} onClick={() => void reloadSettings()}>重新加载排名设置</Button>
+              <Button className='ranking-action-primary' hoverClass='none' disabled={busy} onClick={() => void reloadSettings()}>重新加载排名设置</Button>
             ) : (
-              <Button hoverClass='none' disabled={busy || !!profileTask} onClick={refreshProfile}>
+              <Button className='ranking-action-primary' hoverClass='none' disabled={busy || !!profileTask} onClick={refreshProfile}>
                 {profileTask ? '学籍获取中…' : profile?.available ? '更新学籍信息' : '获取学籍信息'}
               </Button>
             )}
           </View>
         ) : panel === 'main' ? (
           <>
-            <View className='ranking-card'>
-              <Text className='ranking-title'>和谁比</Text>
-              <Text>{options.population?.label}</Text>
-              {pendingProfileUpdate && <View className='ranking-notice'><Text>学籍已更新。本次结果基于计算时的学籍，可刷新排名设置后重新计算。</Text><Button hoverClass='none' disabled={busy} onClick={() => void reloadSettings()}>刷新排名设置</Button></View>}
-              <Text className='ranking-muted'>
-                学籍更新于 {profile?.observed_at || '时间待确认'}
-              </Text>
-              <Button hoverClass='none' disabled={busy || !!profileTask} onClick={refreshProfile}>{profileTask ? '学籍获取中…' : '更新学籍信息'}</Button>
-              <Select
-                disabled={busy}
-                label='排名方式'
-                value={scope}
-                choices={
-                  profile?.education_level === 'undergraduate'
-                    ? [
-                        ['enrollment', '按学籍排名'],
-                        ['actual_major', '按实际修读排名'],
-                      ]
-                    : [['enrollment', '按学籍排名']]
-                }
-                onChange={(v) => {
-                  setScope(v)
-                  setPendingPeriod(undefined)
-                  invalidate()
-                  void load(v, undefined, true)
-                }}
-              />
-              {scope === 'actual_major' && majorSelection?.target_group_key && (
-                <Text className='ranking-muted'>实际修读班级：{majorSelection.target_label || '已保存班级'}{majorSelection.effective ? '' : ` · ${majorSelection.reason || '当前未生效，使用学籍人群'}`}</Text>
-              )}
-              {scope === 'actual_major' && (
-                <Button
-                  hoverClass='none'
-                  disabled={busy}
-                  onClick={openMajorPanel}
-                >
-                  修改修读班级
-                </Button>
-              )}
-            </View>
-            <View className='ranking-card'>
-              <Text className='ranking-title'>算哪些学期</Text>
-              <Select
-                disabled={busy}
-                label='统计范围'
-                value={displayPeriod?.mode}
-                choices={[
-                  ['terms', '按学期'],
-                  ['academic_years', '按学年'],
-                  ['since_enrollment', '入学以来'],
-                ]}
-                onChange={(v) =>
-                  v !== displayPeriod?.mode && applyPeriod({ mode: v, term_codes: [], academic_years: [] })
-                }
-              />
-              {(displayPeriod?.mode === 'academic_years'
-                ? rankingAcademicYears(options, profile?.education_level || '').map(y => ({ value: y, label: y }))
-                : displayPeriod?.mode === 'terms'
-                  ? (options.terms || []).filter(t => validSpecificTerm(t.term_code || '', profile?.education_level || '')).map(t => ({
-                      value: t.term_code || '',
-                      label: `${t.label}${t.own_has_grades ? ' · 本人有成绩' : ''}`,
-                    }))
-                  : []
-              ).map((t) => {
-                const selected =
-                  (displayPeriod?.mode === 'academic_years'
-                    ? displayPeriod.academic_years
-                    : displayPeriod?.term_codes) || []
-                return (
-                  <View className='ranking-row' key={t.value}>
-                    <Text>{t.label}</Text>
-                    <Switch
-                      disabled={busy}
-                      checked={selected.includes(t.value)}
-                      onChange={(e) =>
-                        applyPeriod({
-                          ...displayPeriod,
-                          [displayPeriod?.mode === 'academic_years'
-                            ? 'academic_years'
-                            : 'term_codes']: e.detail.value
-                            ? [...selected, t.value]
-                            : selected.filter((v) => v !== t.value),
-                        })
-                      }
-                    />
-                  </View>
-                )
-              })}
-              {pendingPeriod && <Text className='ranking-muted'>{pendingPeriod.mode === 'academic_years' ? '请选择学年' : '请选择学期'}，选定范围后再核对课程设置</Text>}
-            </View>
-            {!pendingPeriod && <>
-            <View className='ranking-card'>
-              {mappingNotice && <Text className='ranking-muted'>{mappingNotice}</Text>}
-              <Text className='ranking-title'>哪些课程参与</Text><KeyboardSafeInput placeholder='搜索可见课程类型' value={typeQuery} onInput={e => setTypeQuery(e.detail.value)} />
-              <Text className='ranking-muted'>
-                {options.visibility_notice || '列表仅展示可单独设置的课程'}
-              </Text>
-              {(rules.course_types || []).filter(t => (t.course_type || '类型待确认').includes(typeQuery)).map((t) => (
-                <View
-                  className='ranking-row'
-                  key={t.course_type}
-                  onClick={() => {
-                    if (busy) return
-                    editorScope.current = { courses: options.visible_courses_version, view: options.versions?.view_version }
-                    setTypeDraft({ ...t }); setMergeTarget(rules.type_merges?.find(m => m.source_types?.includes(t.course_type || ''))?.target_type || ''); setQuery('')
-                    setPanel('type')
-                  }}
-                >
-                  <Text>{t.course_type || '类型待确认'}</Text>
-                  <Text>
-                    {mergedSources.has(t.course_type || '') ? `合并至 ${resolvedType(rules.type_merges, t.course_type || '') || '类型待确认'}` : t.enabled
-                      ? t.selection === 'highest'
-                        ? '高分优先'
-                        : t.selection === 'earliest'
-                          ? '先修优先'
-                          : '全部计入'
-                      : '已排除'}{' '}
-                    ›
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View className='ranking-card'>
-              <Select
-                disabled={busy}
-                label='总分怎么算'
-                value={rules.aggregation}
-                choices={[
-                  ['combined', '所有课程一起算'],
-                  ['by_type', '按课程类型分配权重'],
-                ]}
-                onChange={(v) => change({ ...rules, aggregation: v })}
-              />
-              {rules.aggregation === 'by_type' && <>
-                <Button hoverClass='none' disabled={busy || !effectiveTypes.some(type => type.enabled)} onClick={() => { if (!busy) change(distributeRankingTypeWeights(rules)) }}>平均分配</Button>
-                <Text className='ranking-muted'>仅分给已启用的合并后类型，合计 100%。</Text>
-                {!effectiveTypes.some(type => type.enabled) && <Text className='ranking-muted'>请先启用至少一个参与类型，再平均分配权重。</Text>}
-              </>}
-              {rankingTypeWeightError(rules) && <Text className='ranking-muted'>{rankingTypeWeightError(rules)}</Text>}
-              <Select
-                disabled={busy}
-                label='多次考试怎么算'
-                value={rules.attempts?.preset}
-                choices={attemptChoices.filter(
-                  (c) =>
-                    options.available_attempt_presets?.includes(c[0]) ||
-                    c[0] === 'current',
-                )}
-                onChange={(v) =>
-                  change({
-                    ...rules,
-                    attempts: selectAttemptPreset(rules.attempts, v),
-                  })
-                }
-              />
-              {rules.attempts?.preset === 'custom' && (
-                <>
-                  <Select
-                    disabled={busy}
-                    label='补考'
-                    value={rules.attempts.makeup}
-                    choices={[
-                      ['original', '保留原考'],
-                      ['actual', '补考实际分'],
-                      ['pass_line', '补考通过按及格线'],
-                    ]}
-                    onChange={(v) =>
-                      change({
-                        ...rules,
-                        attempts: { ...rules.attempts, makeup: v },
-                      })
-                    }
-                  />
-                  <Select
-                    disabled={busy}
-                    label='重修'
-                    value={rules.attempts.retake}
-                    choices={[
-                      ['first', '首次'],
-                      ['latest', '最近'],
-                      ['highest', '最高'],
-                      ['average', '各次平均'],
-                    ]}
-                    onChange={(v) =>
-                      change({
-                        ...rules,
-                        attempts: { ...rules.attempts, retake: v },
-                      })
-                    }
-                  />
-                  <Select
-                    disabled={busy}
-                    label='刷分'
-                    value={rules.attempts.improvement}
-                    choices={[
-                      ['ignore', '不算'],
-                      ['latest', '最近'],
-                      ['highest', '最高'],
-                      ['average', '首次通过与刷分平均'],
-                    ]}
-                    onChange={(v) =>
-                      change({
-                        ...rules,
-                        attempts: { ...rules.attempts, improvement: v },
-                      })
-                    }
-                  />
-                </>
-              )}
-              <Button hoverClass='none' onClick={() => setAdvanced(!advanced)}>更多设置</Button>
-              {advanced && (
-                <>
-                  <Select
-                    disabled={busy}
-                    label='平均方式'
-                    value={rules.weighting}
-                    choices={[
-                      ['credit', '按学分加权'],
-                      ['equal', '每门课一样重要'],
-                    ]}
-                    onChange={(v) => change({ ...rules, weighting: v })}
-                  />
-                  <Select
-                    disabled={busy}
-                    label='五级制'
-                    value={rules.grade_levels}
-                    choices={[
-                      ['convert', '按小程序规则换算'],
-                      ['ignore', '不计入'],
-                    ]}
-                    onChange={(v) => change({ ...rules, grade_levels: v })}
-                  />
-                  <Select
-                    disabled={busy}
-                    label='二级制'
-                    value={rules.binary_grades}
-                    choices={[
-                      ['ignore', '不计入'],
-                      ['convert', '通过 85 分，不通过 0 分'],
-                    ]}
-                    onChange={(v) => change({ ...rules, binary_grades: v })}
-                  />
-                  <Select
-                    disabled={busy}
-                    label='免修成绩'
-                    value={rules.exemption}
-                    choices={exemptionChoices}
-                    onChange={(v) => change({ ...rules, exemption: v })}
-                  />
-                  <Text className='ranking-muted'>
-                    取最高分时，参照人数不足的免修课不计入。
-                  </Text>
-                </>
-              )}
-            </View>
+            {!result && <View className='ranking-intro'>
+              <View className='ranking-intro-top'><Text className='ranking-intro-index'>ACADEMIC  /  RANKING</Text><Text className='ranking-intro-status'>实时试算</Text></View>
+              <Text className='ranking-intro-title'>看看自己的成绩排第几</Text>
+              <Text className='ranking-intro-description'>先选统计范围，再按自己的课程规则计算。结果只有你能看到。</Text>
+              <View className='ranking-intro-lines'><View /><View /><View /></View>
+            </View>}
             {result && (
-              <View className='ranking-card'>
-                <Text className='ranking-title'>
-                  {result.outcome === 'ranked'
-                    ? `按本次规则，第 ${result.rank} / ${result.participants} 名`
-                    : result.reason || outcomeMessages[result.outcome || ''] || '当前数据不足以展示名次'}
-                </Text>
-                <Text>本人总分 {displayRankingScore(result.outcome === 'not_eligible' ? undefined : result.total_score, '暂无法计算')}</Text>
-                {(result.courses || []).some(c => c.reason?.includes('待核对')) && (
-                  <Text className='ranking-muted'>待核对课程暂未计入本次计算，请查看下方明细</Text>
-                )}
-                <Text className='ranking-muted'>
-                  已采集且符合本次规则的样本 · 试算
-                </Text>
-                <Text className='ranking-muted'>
-                  数据截止 {result.data_cutoff || '待确认'}
-                </Text>
-                {(result.courses || []).map((c, i) => (
-                  <View className='ranking-course' key={`${c.course_key}-${i}`}>
-                    <Text>
-                      {c.course_name} · {c.term_code}
-                    </Text>
-                    <Text>
-                      {c.original_score || '原成绩待确认'} → {displayRankingScore(c.included ? c.adopted_score : undefined, c.included ? '暂无法计算' : '未采用')} ·{' '}
-                      原 {c.original_credit || '未知'} 学分，计入 {c.counted_credit || '—'} 学分
-                    </Text>
-                    <Text className='ranking-muted'>
-                      {c.reason} · 原始类别 {c.original_category || '待确认'} · 原始类型 {c.original_type || '待确认'}
-                    </Text>
-                    <Text className='ranking-muted'>
-                      计分类型 {c.counted_type || '待确认'}{c.type_basis ? ` · ${c.type_basis}` : ''} · 贡献 {displayCourseContribution(result, c)}
-                    </Text>
-                    <Text className='ranking-muted'>
-                      {(c.attempt_evidence || []).join('；')}
-                    </Text>
+              <View className='ranking-result-card'>
+                <View className='ranking-result-top'><Text className='ranking-result-caption'>本次排名</Text><Text className='ranking-result-status'>{busy ? '正在更新' : '已计算'}</Text></View>
+                {result.outcome === 'ranked' ? (
+                  <View className='ranking-result-rank'>
+                    <Text className='ranking-result-prefix'>NO.</Text>
+                    <Text className='ranking-result-number'>{result.rank}</Text>
+                    <Text className='ranking-result-denominator'>/ {result.participants} 人</Text>
                   </View>
-                ))}
+                ) : (
+                  <Text className='ranking-result-reason'>{result.reason || outcomeMessages[result.outcome || ''] || '当前数据不足以展示名次'}</Text>
+                )}
+                <View className='ranking-result-metrics'>
+                  <View><Text className='ranking-result-metric-label'>本人总分</Text><Text className='ranking-result-metric-value'>{displayRankingScore(result.outcome === 'not_eligible' ? undefined : result.total_score, '暂无法计算')}</Text></View>
+                  <View><Text className='ranking-result-metric-label'>计入课程</Text><Text className='ranking-result-metric-value'>{includedCount} 门</Text></View>
+                </View>
+                {reviewCount > 0 && <Text className='ranking-review-note'>{reviewCount} 门课程待核对，已从本次计分中排除</Text>}
+                <Text className='ranking-muted'>已采集且符合本次规则的样本 · 试算 · 数据截止 {result.data_cutoff || '待确认'}</Text>
+                <Button className='ranking-result-toggle' hoverClass='none' onClick={() => setShowResultCourses(!showResultCourses)}>
+                  {showResultCourses ? '收起逐课明细' : `查看逐课明细（${result.courses?.length || 0} 门）`}
+                </Button>
+                {showResultCourses && (
+                  <View className='ranking-result-list'>
+                    <View className='ranking-result-filters'>
+                      {([
+                        ['included', `已计入 ${includedCount}`],
+                        ['excluded', `未计入 ${(result.courses?.length || 0) - includedCount - reviewCount}`],
+                        ['review', `待核对 ${reviewCount}`],
+                      ] as const).map(([kind, label]) => (
+                        <Button key={kind} className={resultCourseFilter === kind ? 'ranking-filter ranking-filter--active' : 'ranking-filter'} hoverClass='none' onClick={() => { setResultCourseFilter(kind); setExpandedResultCourse('') }}>{label}</Button>
+                      ))}
+                    </View>
+                    {filteredResultCourses.length === 0 && <Text className='ranking-muted'>这一类暂时没有课程</Text>}
+                    {filteredResultCourses.map((course, index) => {
+                      const key = `${course.course_key}-${index}`
+                      return (
+                        <View className='ranking-result-course' key={key}>
+                          <Button className='ranking-result-course-head' hoverClass='none' onClick={() => setExpandedResultCourse(expandedResultCourse === key ? '' : key)}>
+                            <View className='ranking-result-course-name'><Text>{course.course_name}</Text><Text className='ranking-muted'>{course.term_code || '学期待确认'} · {course.counted_type || '类型待确认'}</Text></View>
+                            <View className='ranking-result-course-score'><Text>{course.included ? displayRankingScore(course.adopted_score, '暂无法计算') : course.reason?.includes('待核对') ? '待核对' : '未计入'}</Text><Text className='ranking-muted'>{course.included ? `${course.counted_credit || '0'} 学分` : '查看原因'} {expandedResultCourse === key ? '⌃' : '›'}</Text></View>
+                          </Button>
+                          {expandedResultCourse === key && <View className='ranking-result-course-detail'>
+                            <Text>原始成绩 {course.original_score || '待确认'} · 原学分 {course.original_credit || '未知'}</Text>
+                            <Text>采用成绩 {course.included ? displayRankingScore(course.adopted_score, '暂无法计算') : '未采用'} · 实计学分 {course.counted_credit || '0'} · 贡献 {displayCourseContribution(result, course)}</Text>
+                            <Text>原始类别 {course.original_category || '待确认'} · 原始类型 {course.original_type || '待确认'}</Text>
+                            <Text>计分类型 {course.counted_type || '待确认'}{course.type_basis ? ` · ${course.type_basis}` : ''}</Text>
+                            {!!course.reason && <Text>{course.reason}</Text>}
+                            {!!course.attempt_evidence?.length && <Text className='ranking-muted'>{course.attempt_evidence.join('；')}</Text>}
+                          </View>}
+                        </View>
+                      )
+                    })}
+                  </View>
+                )}
               </View>
             )}
+            <View className='ranking-setup-heading'><View><Text className='ranking-setup-kicker'>CALCULATION SETTINGS</Text><Text className='ranking-setup-title'>本次计算设置</Text></View><Text className='ranking-muted'>按需调整</Text></View>
+            <View className='ranking-setup-list'>
+            <View className='ranking-section-card'>
+              <Button className='ranking-section-head' hoverClass='none' onClick={() => setExpandedSection(expandedSection === 'period' ? 'population' : 'period')}>
+                <View><Text className='ranking-section-step'>01 · 统计范围{periodDirty ? ' · 待确认' : ''}</Text><Text className='ranking-section-summary'>{periodLabel}</Text></View><Text className='ranking-section-arrow'>{expandedSection === 'period' ? '⌃' : '›'}</Text>
+              </Button>
+              {expandedSection === 'period' && <View className='ranking-section-body'>
+                <Text className='ranking-muted'>选择多个学期或学年后，统一确认一次即可。</Text>
+                <Select disabled={busy} label='按什么时间算' value={displayPeriod?.mode} choices={[[ 'terms', '按学期' ], [ 'academic_years', '按学年' ], [ 'since_enrollment', '入学以来' ]]} onChange={(mode) => setPeriodDraft({ mode, term_codes: [], academic_years: [] })} />
+                {(displayPeriod?.mode === 'academic_years'
+                  ? rankingAcademicYears(options, profile?.education_level || '').map(value => ({ value, label: value }))
+                  : displayPeriod?.mode === 'terms'
+                    ? (options.terms || []).filter(term => validSpecificTerm(term.term_code || '', profile?.education_level || '')).map(term => ({ value: term.term_code || '', label: `${term.label}${term.own_has_grades ? ' · 本人有成绩' : ''}` }))
+                    : []
+                ).map(item => {
+                  const key = displayPeriod?.mode === 'academic_years' ? 'academic_years' : 'term_codes'
+                  const selected = displayPeriod?.[key] || []
+                  const active = selected.includes(item.value)
+                  return <Button key={item.value} className={active ? 'ranking-period-option ranking-period-option--selected' : 'ranking-period-option'} hoverClass='none' disabled={busy} onClick={() => setPeriodDraft({ ...displayPeriod, [key]: active ? selected.filter(value => value !== item.value) : [...selected, item.value] })}>
+                    <Text>{item.label}</Text><Text className='ranking-period-indicator'>{active ? '已选' : '选择'}</Text>
+                  </Button>
+                })}
+                {incompletePeriod(displayPeriod) && <Text className='ranking-field-error'>{displayPeriod?.mode === 'academic_years' ? '请选择至少一个学年' : '请选择至少一个学期'}</Text>}
+                <View className='ranking-section-actions'><Button className='ranking-action-primary' hoverClass='none' disabled={busy || incompletePeriod(displayPeriod)} onClick={confirmPeriod}>确认统计范围</Button></View>
+              </View>}
+            </View>
+            <View className='ranking-section-card'>
+              <Button className='ranking-section-head' hoverClass='none' onClick={() => setExpandedSection(expandedSection === 'population' ? 'period' : 'population')}>
+                <View><Text className='ranking-section-step'>02 · 和谁比较</Text><Text className='ranking-section-summary'>{options.population?.label || '正在确认人群'}</Text></View><Text className='ranking-section-arrow'>{expandedSection === 'population' ? '⌃' : '›'}</Text>
+              </Button>
+              {expandedSection === 'population' && <View className='ranking-section-body'>
+                {pendingProfileUpdate && <View className='ranking-inline-notice'><Text>学籍已有更新，刷新设置后再计算。</Text><Button className='ranking-action-secondary' hoverClass='none' disabled={busy} onClick={() => void reloadSettings()}>刷新设置</Button></View>}
+                <Select disabled={busy} label='排名人群' value={scope} choices={profile?.education_level === 'undergraduate' ? [['enrollment', '按学籍班级'], ['actual_major', '按实际修读班级']] : [['enrollment', '按学籍排名']]} onChange={(value) => { setScope(value); setPendingPeriod(undefined); setPeriodDraft(undefined); invalidate(); void load(value, undefined, true) }} />
+                {scope === 'actual_major' && <View className='ranking-inline-notice'><Text>当前选择：{majorSelection?.target_label || '同学籍班级'}{majorSelection?.target_group_key && !majorSelection.effective ? ` · ${majorSelection.reason || '当前未生效'}` : ''}</Text><Button className='ranking-action-secondary' hoverClass='none' disabled={busy} onClick={openMajorPanel}>选择班级</Button></View>}
+                <View className='ranking-inline-meta'><Text>学籍更新于 {profile?.observed_at || '时间待确认'}</Text><Button className='ranking-action-link' hoverClass='none' disabled={busy || !!profileTask} onClick={refreshProfile}>{profileTask ? '获取中…' : '更新学籍'}</Button></View>
+              </View>}
+            </View>
+            {!pendingPeriod && <>
+              <View className='ranking-section-card'>
+                <Button className='ranking-section-head' hoverClass='none' onClick={() => setExpandedSection(expandedSection === 'courses' ? 'period' : 'courses')}>
+                  <View><Text className='ranking-section-step'>03 · 参与课程</Text><Text className='ranking-section-summary'>{effectiveTypes.filter(type => type.enabled).length} / {effectiveTypes.length} 类参与 · {(rules.excluded_course_keys || []).length} 门单独排除</Text></View><Text className='ranking-section-arrow'>{expandedSection === 'courses' ? '⌃' : '›'}</Text>
+                </Button>
+                {expandedSection === 'courses' && <View className='ranking-section-body'>
+                  {mappingNotice && <Text className='ranking-inline-notice'>{mappingNotice}</Text>}
+                  <Text className='ranking-muted'>{options.visibility_notice || '列表仅展示可单独设置的课程'}</Text>
+                  <KeyboardSafeInput placeholder='搜索课程类型' value={typeQuery} onInput={event => setTypeQuery(event.detail.value)} />
+                  <View className='ranking-type-list'>
+                    {(rules.course_types || []).filter(type => (type.course_type || '类型待确认').includes(typeQuery)).map(type => {
+                      const name = type.course_type || '类型待确认'
+                      const merged = mergedSources.has(type.course_type || '')
+                      const status = merged ? `合并至 ${resolvedType(rules.type_merges, type.course_type || '') || '类型待确认'}` : type.enabled ? type.selection === 'highest' ? '高分优先' : type.selection === 'earliest' ? '先修优先' : '全部计入' : '已排除'
+                      const limit = !merged && type.enabled && type.selection !== 'all' ? `${type.credit_limit ? `最多 ${type.credit_limit} 学分` : ''}${type.max_courses ? `${type.credit_limit ? ' · ' : ''}最多 ${type.max_courses} 门` : ''}` : ''
+                      return <Button key={type.course_type} className='ranking-type-choice' hoverClass='none' disabled={busy} onClick={() => { editorScope.current = { courses: options.visible_courses_version, view: options.versions?.view_version }; setTypeDraft({ ...type }); setTypeAdvanced(false); setMergeTarget(rules.type_merges?.find(merge => merge.source_types?.includes(type.course_type || ''))?.target_type || ''); setQuery(''); setPanel('type') }}>
+                        <View><Text className='ranking-type-name'>{name}</Text><Text className='ranking-muted'>{status}{limit ? ` · ${limit}` : ''}{rules.aggregation === 'by_type' && !merged && type.enabled ? ` · 权重 ${type.weight || '未设置'}%` : ''}</Text></View><Text className='ranking-section-arrow'>›</Text>
+                      </Button>
+                    })}
+                  </View>
+                </View>}
+              </View>
+              <View className='ranking-section-card'>
+                <Button className='ranking-section-head' hoverClass='none' onClick={() => setExpandedSection(expandedSection === 'scoring' ? 'period' : 'scoring')}>
+                  <View><Text className='ranking-section-step'>04 · 怎么计分</Text><Text className='ranking-section-summary'>{attemptChoices.find(choice => choice[0] === rules.attempts?.preset)?.[1] || '按教务当前记录'} · {rules.aggregation === 'by_type' ? '按类型加权' : '课程合并计算'}</Text></View><Text className='ranking-section-arrow'>{expandedSection === 'scoring' ? '⌃' : '›'}</Text>
+                </Button>
+                {expandedSection === 'scoring' && <View className='ranking-section-body'>
+                  <Select disabled={busy} label='总分方式' value={rules.aggregation} choices={[[ 'combined', '所有课程一起算' ], [ 'by_type', '按课程类型分配权重' ]]} onChange={value => change({ ...rules, aggregation: value })} />
+                  {rules.aggregation === 'by_type' && <View className='ranking-inline-notice'><Text>各类型权重合计须为 100%，可在上方课程类型中逐项调整。</Text><Button className='ranking-action-secondary' hoverClass='none' disabled={busy || !effectiveTypes.some(type => type.enabled)} onClick={() => { if (!busy) change(distributeRankingTypeWeights(rules)) }}>平均分配权重</Button></View>}
+                  {rankingTypeWeightError(rules) && <Text className='ranking-field-error'>{rankingTypeWeightError(rules)}</Text>}
+                  <Select disabled={busy} label='多次考试' value={rules.attempts?.preset} choices={attemptChoices.filter(choice => options.available_attempt_presets?.includes(choice[0]) || choice[0] === 'current')} onChange={value => change({ ...rules, attempts: selectAttemptPreset(rules.attempts, value) })} />
+                  {rules.attempts?.preset === 'custom' && <View className='ranking-subsection'>
+                    <Text className='ranking-subsection-title'>分别处理每种情况</Text>
+                    <Select disabled={busy} label='补考' value={rules.attempts.makeup} choices={[[ 'original', '保留原考' ], [ 'actual', '补考实际分' ], [ 'pass_line', '补考通过按及格线' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, makeup: value } })} />
+                    <Select disabled={busy} label='重修' value={rules.attempts.retake} choices={[[ 'first', '首次' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '各次平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, retake: value } })} />
+                    <Select disabled={busy} label='刷分' value={rules.attempts.improvement} choices={[[ 'ignore', '不算' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '首次通过与刷分平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, improvement: value } })} />
+                  </View>}
+                  <Button className='ranking-action-link' hoverClass='none' onClick={() => setAdvanced(!advanced)}>{advanced ? '收起特殊成绩设置' : '特殊成绩与平均方式'}</Button>
+                  {advanced && <View className='ranking-subsection'>
+                    <Select disabled={busy} label='平均方式' value={rules.weighting} choices={[[ 'credit', '按学分加权' ], [ 'equal', '每门课一样重要' ]]} onChange={value => change({ ...rules, weighting: value })} />
+                    <Select disabled={busy} label='五级制' value={rules.grade_levels} choices={[[ 'convert', '按小程序规则换算' ], [ 'ignore', '不计入' ]]} onChange={value => change({ ...rules, grade_levels: value })} />
+                    <Select disabled={busy} label='二级制' value={rules.binary_grades} choices={[[ 'ignore', '不计入' ], [ 'convert', '通过 85 分，不通过 0 分' ]]} onChange={value => change({ ...rules, binary_grades: value })} />
+                    <Select disabled={busy} label='免修成绩' value={rules.exemption} choices={exemptionChoices} onChange={value => change({ ...rules, exemption: value })} />
+                    <Text className='ranking-muted'>选择最高分时，参照人数不足的免修课不计入。</Text>
+                  </View>}
+                </View>}
+              </View>
             </>}
+            </View>
           </>
         ) : panel === 'type' && typeDraft ? (
-          <View className='ranking-card'>
+          <View className='ranking-card ranking-editor-card'>
+            <Text className='ranking-eyebrow'>课程类型设置</Text>
             <Text className='ranking-title'>{typeDraft.course_type || '类型待确认'}</Text>
             {!typeDraft.course_type && <Text className='ranking-muted'>这些课程尚未确定计分类型，默认不参与。开启后，尚未归类的成绩会标为待核对。可在课程列表里逐门确认类型或取消课程。</Text>}
             <Select disabled={busy} label='合并到其他类型' value={mergeTarget} choices={[['', '保持独立'], ...(rules.course_types || []).filter(t => !!t.course_type && t.course_type !== typeDraft.course_type && resolvedType(rules.type_merges, t.course_type || '') !== typeDraft.course_type).map(t => [t.course_type || '', t.course_type || '类型待确认'])]} onChange={setMergeTarget} />
@@ -1144,6 +1062,7 @@ export default function RankingPage() {
                 onChange={(e) => updateType('enabled', e.detail.value)}
               />
             </View>
+            {typeDraft.enabled && <>
             <Select
               disabled={busy}
               label='选哪些课'
@@ -1157,6 +1076,7 @@ export default function RankingPage() {
             />
             {typeDraft.selection !== 'all' && (
               <>
+                <Text className='ranking-field-label'>最多计入学分</Text>
                 <KeyboardSafeInput
                   type='digit'
                   placeholder='最多计入多少学分'
@@ -1176,22 +1096,29 @@ export default function RankingPage() {
               </>
             )}
             {rules.aggregation === 'by_type' && (
-              <KeyboardSafeInput
+              <><Text className='ranking-field-label'>该类型的权重（%）</Text><KeyboardSafeInput
                 type='digit'
                 placeholder='类型权重（%）'
                 value={typeDraft.weight}
                 onInput={(e) => updateType('weight', e.detail.value)}
-              />
+              /></>
             )}
-            <Text className='ranking-muted'>更多限制（留空表示不设）</Text>
-            <KeyboardSafeInput type='number' placeholder='至少有几门有效课程' value={typeDraft.min_courses?.toString() || ''} onInput={e => setTypeDraft(d => d && ({...d, min_courses: e.detail.value ? Number(e.detail.value) : undefined}))} />
-            {typeDraft.selection !== 'all' && <KeyboardSafeInput type='number' placeholder='最多计几门课程' value={typeDraft.max_courses?.toString() || ''} onInput={e => setTypeDraft(d => d && ({...d, max_courses: e.detail.value ? Number(e.detail.value) : undefined}))} />}
-            {rules.aggregation === 'by_type' && <KeyboardSafeInput type='digit' placeholder='该类型最多贡献多少分' value={typeDraft.contribution_limit || ''} onInput={e => updateType('contribution_limit', e.detail.value)} />}
+            <Button className='ranking-action-link' hoverClass='none' onClick={() => setTypeAdvanced(!typeAdvanced)}>{typeAdvanced ? '收起更多限制' : `更多限制（已设 ${Number(!!typeDraft.min_courses) + Number(!!typeDraft.max_courses) + Number(!!typeDraft.contribution_limit)} 项）`}</Button>
+            {typeAdvanced && <View className='ranking-subsection'>
+              <Text className='ranking-muted'>留空表示不限制</Text>
+              <Text className='ranking-field-label'>至少有几门有效课程</Text>
+              <KeyboardSafeInput type='number' placeholder='填写课程门数' value={typeDraft.min_courses?.toString() || ''} onInput={e => setTypeDraft(d => d && ({...d, min_courses: e.detail.value ? Number(e.detail.value) : undefined}))} />
+              {typeDraft.selection !== 'all' && <><Text className='ranking-field-label'>最多计几门课程</Text><KeyboardSafeInput type='number' placeholder='填写课程门数' value={typeDraft.max_courses?.toString() || ''} onInput={e => setTypeDraft(d => d && ({...d, max_courses: e.detail.value ? Number(e.detail.value) : undefined}))} /></>}
+              {rules.aggregation === 'by_type' && <><Text className='ranking-field-label'>该类型最多贡献多少分</Text><KeyboardSafeInput type='digit' placeholder='填写分数上限' value={typeDraft.contribution_limit || ''} onInput={e => updateType('contribution_limit', e.detail.value)} /></>}
+            </View>}
             </>}
-            <Button hoverClass='none' onClick={openCourses} disabled={busy}>
-              选择课程
+            </>}
+            <Button className='ranking-action-secondary' hoverClass='none' onClick={openCourses} disabled={busy}>
+              逐门选择课程（独立保存）
             </Button>
+            <View className='ranking-panel-actions'>
             <Button
+              className='ranking-action-primary'
               hoverClass='none'
               disabled={busy || !options}
               onClick={() => {
@@ -1219,17 +1146,23 @@ export default function RankingPage() {
             >
               保存类型设置
             </Button>
-            <Button hoverClass='none' onClick={leavePanel}>放弃修改</Button>
+            <Button className='ranking-action-link' hoverClass='none' onClick={leavePanel}>放弃修改</Button>
+            </View>
           </View>
         ) : panel === 'courses' ? (
-          <View className='ranking-card'>
+          <View className='ranking-card ranking-editor-card'>
+            <Text className='ranking-eyebrow'>逐门选择</Text>
+            <Text className='ranking-title'>{typeDraft?.course_type || '类型待确认'} · 课程</Text>
+            <Text className='ranking-muted'>已选 {courses.filter(course => !excluded.includes(course.course_key || '')).length} / {courses.length} 门。这里保存课程选择后，还需返回保存类型设置。</Text>
             <KeyboardSafeInput
               placeholder='搜索课程名称或代码'
               value={query}
               onInput={(e) => setQuery(e.detail.value)}
             />
-            <Button
+            <View className='ranking-batch-actions'><Button
+              className='ranking-action-secondary'
               hoverClass='none'
+              disabled={!visibleCourses.length}
               onClick={() =>
                 setExcluded(
                   excluded.filter(
@@ -1238,10 +1171,12 @@ export default function RankingPage() {
                 )
               }
             >
-              选中搜索结果
+              选中当前 {visibleCourses.length} 门
             </Button>
             <Button
+              className='ranking-action-secondary'
               hoverClass='none'
+              disabled={!visibleCourses.length}
               onClick={() =>
                 setExcluded([
                   ...new Set([
@@ -1251,11 +1186,12 @@ export default function RankingPage() {
                 ])
               }
             >
-              取消搜索结果
-            </Button>
+              取消当前 {visibleCourses.length} 门
+            </Button></View>
+            {!visibleCourses.length && <Text className='ranking-muted'>没有匹配的课程，请调整搜索词</Text>}
             {visibleCourses.map((c) => (
-              <View key={c.course_key} className='ranking-row'>
-                <View>
+              <View key={c.course_key} className='ranking-course-edit-row'>
+                <View className='ranking-course-edit-main'>
                   <Text>{c.course_name}</Text>
                   <Text className='ranking-muted'>
                     {c.course_code} {c.segment_label}
@@ -1275,18 +1211,12 @@ export default function RankingPage() {
                 />
               </View>
             ))}
-            <Text>
-              已选{' '}
-              {
-                courses.filter((c) => !excluded.includes(c.course_key || ''))
-                  .length
-              }
-              /{courses.length} 门可见课程
-            </Text>
             <Text className='ranking-muted'>
               取消的课程对所有参评同学统一排除。
             </Text>
+            <View className='ranking-panel-actions'>
             <Button
+              className='ranking-action-primary'
               hoverClass='none'
               disabled={busy || !options}
               onClick={() => {
@@ -1294,9 +1224,10 @@ export default function RankingPage() {
                 if (change({ ...rules, excluded_course_keys: excluded, type_overrides: courseOverrides })) setPanel('type')
               }}
             >
-              保存课程选择
+              保存当前类型的课程选择
             </Button>
-            <Button hoverClass='none' onClick={leavePanel}>放弃修改</Button>
+            <Button className='ranking-action-link' hoverClass='none' onClick={leavePanel}>放弃修改</Button>
+            </View>
           </View>
         ) : (
           <View className='ranking-card'>
@@ -1335,17 +1266,14 @@ export default function RankingPage() {
       </View>
       {options && profile?.available && panel === 'main' && (
         <View className='ranking-footer'>
-          <Text className='ranking-muted'>每次成功计算计1次</Text>
+          <Text className='ranking-muted'>{periodDirty ? '统计范围有未确认的修改' : busy && result ? '上次结果仍可查看，正在更新' : '每次成功计算计1次'}</Text>
           <Button
             hoverClass='none'
             disabled={busy || !!pendingPeriod || !!pendingProfileUpdate}
             loading={busy}
-            onClick={() => {
-              setResult(undefined)
-              void calculate()
-            }}
+            onClick={() => periodDirty ? setExpandedSection('period') : void calculate()}
           >
-            {result
+            {periodDirty ? '先确认统计范围' : result
               ? '按最新数据重新计算'
               : '计算排名'}
           </Button>

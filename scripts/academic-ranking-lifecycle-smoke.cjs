@@ -72,6 +72,7 @@ const repository = {
     page.computationRules = JSON.parse(JSON.stringify(_rules))
     return new Promise((resolve, reject) => {
       page.respond = () => current() ? resolve(page.result || result) : reject(new Error('请求身份已失效'))
+      page.rejectCompute = () => reject(new Error('计算暂时失败'))
     })
   },
 }
@@ -120,6 +121,7 @@ const dependencies = {
   },
   './repository': { rankingRepository: repository },
   './scope': { readStableRankingScope: async (_source, _scope, _period, _level, previous) => {
+    page.scopeReads = (page.scopeReads || 0) + 1
     if (page.renderDuringProfileLoad) await new Promise(resolve => setTimeout(resolve, 20))
     const options = { visible_courses_version: 'v1', versions: { mapping_version: 'ouc-ranking-v32', view_version: 'view' }, population: { group_key: 'group' }, course_types: (page.courseTypes || courseTypes).map(t => ({ ...t, default_enabled: t.enabled })) }
     return { options, period, previous: previous(options, period), keys: [] }
@@ -158,7 +160,50 @@ function flatten(node) {
 function text(node) {
   return flatten(node).filter(value => typeof value === 'string').join('')
 }
+function openSection(name) {
+  const marker = { period: '按什么时间算', population: '排名人群', courses: '搜索课程类型', scoring: '总分方式' }[name]
+  if (flatten(page.tree).some(node => node.props?.label === marker || node.props?.placeholder === marker)) return
+  const heading = flatten(page.tree).find(node => node.type === 'Button' && node.props.className === 'ranking-section-head' && text(node).startsWith({period:'01 ·',population:'02 ·',courses:'03 ·',scoring:'04 ·'}[name]))
+  assert.ok(heading, '应显示分区：' + name)
+  heading.props.onClick()
+  render()
+}
+function select(label) {
+  const aliases = { '排名方式': '排名人群', '统计范围': '按什么时间算', '总分怎么算': '总分方式', '多次考试怎么算': '多次考试' }
+  const current = aliases[label] || label
+  if (current === '排名人群') openSection('population')
+  if (current === '按什么时间算') openSection('period')
+  if (['总分方式','多次考试','补考','重修','刷分','平均方式'].includes(current)) openSection('scoring')
+  const found = flatten(page.tree).find(node => node.props?.label === current)
+  assert.ok(found, '应显示选择项：' + current)
+  return found
+}
+function courseSwitch(name) {
+  const row = flatten(page.tree).find(node => node.type === 'View' && node.props.className === 'ranking-course-edit-row' && text(node).startsWith(name))
+  const found = row && flatten(row).find(node => node.type === 'Switch')
+  assert.ok(found, '应显示课程选择：' + name)
+  return found
+}
+function openResultCourse(name) {
+  const toggle = flatten(page.tree).find(node => node.type === 'Button' && node.props.className === 'ranking-result-toggle')
+  assert.ok(toggle, '应显示逐课明细入口')
+  if (text(toggle).startsWith('查看')) { toggle.props.onClick(); render() }
+  let row = flatten(page.tree).find(node => node.type === 'Button' && node.props.className === 'ranking-result-course-head' && text(node).startsWith(name))
+  if (!row) {
+    for (const filter of flatten(page.tree).filter(node => node.type === 'Button' && node.props.className?.startsWith('ranking-filter'))) {
+      filter.props.onClick(); render()
+      row = flatten(page.tree).find(node => node.type === 'Button' && node.props.className === 'ranking-result-course-head' && text(node).startsWith(name))
+      if (row) break
+    }
+  }
+  assert.ok(row, '应显示课程：' + name)
+  row.props.onClick(); render()
+}
 function button(label) {
+  const aliases = { '更新学籍信息': '更新学籍', '修改修读班级': '选择班级', '更多设置': '特殊成绩与平均方式', '选择课程': '逐门选择课程（独立保存）', '保存课程选择': '保存当前类型的课程选择' }
+  label = aliases[label] || label
+  if (['更新学籍','选择班级'].includes(label)) openSection('population')
+  if (label === '特殊成绩与平均方式') openSection('scoring')
   const found = flatten(page.tree).find(node => node.type === 'Button' && text(node) === label)
   assert.ok(found, '应显示按钮：' + label)
   assert.ok(!found.props.disabled, '按钮应可用：' + label)
@@ -188,8 +233,9 @@ async function check(responseFirst, switchIdentity) {
   await pending
   await settle()
   assert.equal(page.calls, 1, '返回页面只能使用原计算请求')
-  assert.equal(text(page.tree).includes('本人总分 75.00'), !switchIdentity)
+  assert.equal(text(page.tree).includes('本人总分75.00'), !switchIdentity)
   if (!switchIdentity) {
+    openResultCourse('测试课程')
     assert.ok(text(page.tree).includes('原始类别 专业类课程'))
     assert.ok(text(page.tree).includes('原始类型 学科基础任选课程'))
     assert.ok(text(page.tree).includes('计分类型 专业类课程-学科基础任选课程 · 全历史兜底'))
@@ -203,7 +249,7 @@ async function checkMajorFeedback() {
   render()
   page.show()
   await settle()
-  const population = flatten(page.tree).find(node => node.props?.label === '排名方式')
+  const population = select('排名方式')
   assert.ok(population)
   population.props.onChange('actual_major')
   await settle()
@@ -225,7 +271,7 @@ async function openClassTree() {
   render()
   page.show()
   await settle()
-  flatten(page.tree).find(node => node.props?.label === '排名方式').props.onChange('actual_major')
+  select('排名方式').props.onChange('actual_major')
   await settle()
   await settle()
   await button('修改修读班级').props.onClick()
@@ -293,7 +339,7 @@ async function checkClassTree() {
   render()
   page.show()
   await settle()
-  flatten(page.tree).find(node => node.props?.label === '排名方式').props.onChange('actual_major')
+  select('排名方式').props.onChange('actual_major')
   await settle()
   const pendingTree = button('修改修读班级').props.onClick()
   page.revision++
@@ -333,6 +379,7 @@ async function checkMappingDraft() {
     page.show()
     await settle()
     assert.equal(page.storage.get(key), stored, '加载新版不能覆盖旧偏好')
+    openSection('courses')
     assert.ok(text(page.tree).includes('重新核对参与课程、类型权重和学分上限'))
     button('更多设置').props.onClick()
     render()
@@ -358,7 +405,7 @@ async function checkMappingDraft() {
     page.respond()
     await pending
     await settle()
-    assert.ok(text(page.tree).includes('本人总分 75.00'))
+    assert.ok(text(page.tree).includes('本人总分75.00'))
   }
   console.log('通过：旧草稿与旧映射均在明确确认后才保存新版，取消不计算，编辑不覆盖原稿')
 }
@@ -385,7 +432,9 @@ async function checkPlatformSessionOnly(responseFirst, background) {
   if (!responseFirst) page.respond()
   await pending
   await settle()
-  assert.ok(!text(page.tree).includes('本人总分 75.00'), '仅平台会话失效也不能显示上一会话计算结果')
+  assert.ok(!text(page.tree).includes('本人总分75.00'), '仅平台会话失效也不能显示上一会话计算结果')
+  assert.ok(text(page.tree).includes('请从成绩页重新进入'), '会话变化需给出明确的返回入口')
+  button('返回成绩页')
   assert.equal(page.calls, 1, '会话失效不能自动重新计算扣次')
   console.log('通过：平台会话先失效、教务凭据尚未变化，' + (background ? '后台' : '前台') + '响应' + (responseFirst ? '已到达' : '未到达'))
 }
@@ -396,9 +445,9 @@ async function checkCompletedPlatformSessionInvalidation() {
   page.respond()
   await pending
   await settle()
-  assert.ok(text(page.tree).includes('本人总分 75.00'))
+  assert.ok(text(page.tree).includes('本人总分75.00'))
   switchPlatformSession(2)
-  assert.ok(!text(page.tree).includes('本人总分 75.00'), '前台切平台账号后，应立即清除已完成的旧结果')
+  assert.ok(!text(page.tree).includes('本人总分75.00'), '前台切平台账号后，应立即清除已完成的旧结果')
   assert.equal(page.calls, 1)
   console.log('通过：前台平台账号已变化、教务凭据未重载，立即清除已完成结果')
 }
@@ -409,13 +458,13 @@ async function checkCompletedCredentialInvalidation(clear) {
   page.respond()
   await pending
   await settle()
-  assert.ok(text(page.tree).includes('本人总分 75.00'))
+  assert.ok(text(page.tree).includes('本人总分75.00'))
   page.platformUser = page.user
   if (clear) page.user = 0
   page.revision++
   for (const listener of page.credentialListeners || []) listener()
   render()
-  assert.ok(!text(page.tree).includes('本人总分 75.00'), '前台凭据清除或换绑应立即清除旧结果，无需didShow')
+  assert.ok(!text(page.tree).includes('本人总分75.00'), '前台凭据清除或换绑应立即清除旧结果，无需didShow')
   assert.equal(page.calls, 1)
   console.log('通过：前台教务' + (clear ? '清除' : '换绑') + '即时清除旧结果')
 }
@@ -429,11 +478,11 @@ async function checkSameSessionProfileCacheRefresh() {
   page.platformUser = page.user
   for (const listener of page.sessionListeners || []) listener()
   render()
-  assert.ok(text(page.tree).includes('本人总分 75.00'), '同平台账号的普通资料通知不能清掉已扣次结果')
+  assert.ok(text(page.tree).includes('本人总分75.00'), '同平台账号的普通资料通知不能清掉已扣次结果')
   page.hide()
   page.show()
   await settle()
-  assert.ok(text(page.tree).includes('本人总分 75.00'), '同一会话前后台返回继续保留已完成结果')
+  assert.ok(text(page.tree).includes('本人总分75.00'), '同一会话前后台返回继续保留已完成结果')
   assert.equal(page.calls, 1)
   console.log('通过：同账号普通资料刷新和前后台切换保留已成功结果，不重新计算')
 }
@@ -445,9 +494,10 @@ async function checkCountedCourseWithoutUniqueType() {
   page.respond()
   await pending
   await settle()
+  openResultCourse('归类不同的合法课程')
   const content = text(page.tree)
-  assert.ok(content.includes('60 → 60.00'))
-  assert.ok(content.includes('原 3 学分，计入 3 学分'))
+  assert.ok(content.includes('原始成绩 60 · 原学分 3'))
+  assert.ok(content.includes('采用成绩 60.00 · 实计学分 3'))
   assert.ok(content.includes('计分类型 待确认'))
   assert.ok(content.includes('贡献 20.00'))
   assert.ok(content.includes('分类不同，本次计分规则一致'))
@@ -594,7 +644,8 @@ async function checkNestedTypeCourseEdits() {
   page.show()
   await settle()
   // 在同一类型页内先改限额，再进入单课选择，保存单课不能丢失外层未保存的规则。
-  const typeRow = flatten(page.tree).find(node => node.type === 'View' && node.props?.className === 'ranking-row' && text(node).startsWith('专业课全部计入'))
+  openSection('courses')
+  const typeRow = flatten(page.tree).find(node => node.type === 'Button' && node.props?.className === 'ranking-type-choice' && text(node).startsWith('专业课全部计入'))
   assert.ok(typeRow)
   typeRow.props.onClick()
   render()
@@ -611,7 +662,7 @@ async function checkNestedTypeCourseEdits() {
   render()
   await button('选择课程').props.onClick()
   render()
-  const firstSwitch = flatten(page.tree).find(node => node.type === 'Switch')
+  const firstSwitch = courseSwitch('测试课A')
   firstSwitch.props.onChange({ detail: { value: false } })
   render()
   button('保存课程选择').props.onClick()
@@ -629,13 +680,67 @@ async function checkNestedTypeCourseEdits() {
   assert.equal(page.computationRules.course_types[0].credit_limit, '2.5')
   assert.equal(page.computationRules.aggregation, 'combined')
   assert.equal(page.calls, 1)
-  assert.ok(text(page.tree).includes('本人总分 75.00'))
+  assert.ok(text(page.tree).includes('本人总分75.00'))
   page.unload()
   for (const state of page.slots) state.value?.cleanup?.()
   console.log('通过：类型限额与嵌套单课排除依次保存，实际计算只提交一次且保留所有选择')
 }
 
+// 同规则重算失败不能删除已成功且已计次的结果。
+async function checkRecalculationKeepsPreviousResult() {
+  const { pending } = await start()
+  page.show(); page.respond(); await pending; await settle()
+  const successfulRules = page.computationRules
+  const retry = button('按最新数据重新计算').props.onClick()
+  render()
+  assert.ok(text(page.tree).includes('本人总分75.00'), '请求期间保留上次成功结果')
+  assert.ok(text(page.tree).includes('本次排名正在更新'), '旧结果明确标记更新中')
+  assert.equal(page.calls, 2)
+  assert.deepEqual(page.computationRules, successfulRules)
+  page.rejectCompute(); await retry; await settle()
+  assert.ok(text(page.tree).includes('本人总分75.00'), '同规则重算失败后保留上次结果')
+  assert.ok(text(page.tree).includes('计算暂时失败'))
+  button('按最新数据重新计算')
+  page.unload(); for (const state of page.slots) state.value?.cleanup?.()
+  console.log('通过：同规则重新计算期间及失败后保留上次结果，不自动补发请求')
+}
+
+async function checkResultDetailsAndFilters() {
+  const { pending } = await start()
+  page.result = { ...result, rank: 1, participants: 11, courses: [
+    {course_key:'A',course_name:'已计入课程',included:true,adopted_score:'75.00',original_score:'72',original_credit:'3',counted_credit:'3',counted_type:'专业课',attempt_evidence:['正式原始证据']},
+    {course_key:'B',course_name:'已排除课程',included:false,reason:'用户排除',original_score:'80',original_credit:'2'},
+    {course_key:'C',course_name:'待核对课程',included:false,reason:'学期待核对',original_score:'60',original_credit:'1'},
+  ] }
+  page.show(); page.respond(); await pending; await settle()
+  assert.ok(!text(page.tree).includes('正式原始证据'), '结果默认收起逐课来源')
+  button('查看逐课明细（3 门）').props.onClick(); render()
+  assert.ok(text(page.tree).includes('已计入课程'))
+  assert.ok(!text(page.tree).includes('已排除课程') && !text(page.tree).includes('待核对课程'), '默认只显示已计入课程')
+  openResultCourse('已计入课程')
+  assert.ok(text(page.tree).includes('原始成绩 72 · 原学分 3'))
+  assert.ok(text(page.tree).includes('采用成绩 75.00 · 实计学分 3'))
+  assert.ok(text(page.tree).includes('正式原始证据'))
+  button('未计入 1').props.onClick(); render()
+  assert.ok(text(page.tree).includes('已排除课程'))
+  assert.ok(!text(page.tree).includes('正式原始证据'), '切换筛选收起上门课的来源')
+  openResultCourse('已排除课程')
+  assert.ok(text(page.tree).includes('用户排除'))
+  button('待核对 1').props.onClick(); render()
+  assert.ok(text(page.tree).includes('待核对课程'))
+  assert.ok(!text(page.tree).includes('已排除课程'))
+  openResultCourse('待核对课程')
+  assert.ok(text(page.tree).includes('学期待核对'))
+  button('收起逐课明细').props.onClick(); render()
+  assert.ok(!text(page.tree).includes('学期待核对'))
+  assert.equal(page.calls, 1, '明细展开和筛选均不重新计算')
+  page.unload(); for (const state of page.slots) state.value?.cleanup?.()
+  console.log('通过：结果明细默认收起、按计入状态筛选、逐课展开来源均不额外计算')
+}
+
 async function main() {
+  await checkRecalculationKeepsPreviousResult()
+  await checkResultDetailsAndFilters()
   await checkNestedTypeCourseEdits()
   await checkCompletedCredentialInvalidation(false)
   await checkCompletedCredentialInvalidation(true)
@@ -662,7 +767,7 @@ async function main() {
   page.unload()
   await pending
   render()
-  assert.ok(!text(page.tree).includes('本人总分 75.00'))
+  assert.ok(!text(page.tree).includes('本人总分75.00'))
   assert.equal(page.calls, 1)
   console.log('通过：页面卸载后丢弃已返回的旧结果')
 }
