@@ -1,0 +1,813 @@
+.ranking-page {
+  min-height: 100vh;
+  background: var(--campus-page);
+  color: var(--campus-text-primary);
+}
+.ranking-content {
+  padding: 24rpx 28rpx calc(160rpx + env(safe-area-inset-bottom));
+}
+.ranking-card {
+  background: var(--campus-surface);
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.ranking-title {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.ranking-row {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 12rpx 0;
+}
+.ranking-row > text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ranking-row > text:last-child {
+  text-align: right;
+  color: var(--campus-text-secondary);
+}
+.ranking-muted {
+  display: block;
+  font-size: 24rpx;
+  color: var(--campus-text-secondary);
+  line-height: 1.6;
+}
+.ranking-course {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  border-top: 1rpx solid var(--campus-border);
+  padding-top: 20rpx;
+}
+.ranking-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--campus-surface);
+}
+.ranking-footer button {
+  background: var(--campus-primary);
+  color: var(--ousea-white, #fff);
+}
+.ranking-page button {
+  min-height: 88rpx;
+  font-size: 28rpx;
+  white-space: normal;
+}
+.ranking-page input {
+  min-height: 88rpx;
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-notice {
+  margin-bottom: 24rpx;
+  padding: 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  border: 1rpx solid var(--campus-border);
+  border-radius: 20rpx;
+  background: var(--campus-surface);
+  color: var(--campus-text-body);
+  line-height: 1.5;
+}
+
+.grade-ranking-entry { min-height: 88rpx; }
+
+.ranking-college {
+  border-top: 1rpx solid var(--campus-border);
+  padding-top: 12rpx;
+}
+.ranking-page .ranking-college-toggle,
+.ranking-page .ranking-class-choice {
+  width: 100%;
+  margin: 0;
+  padding: 20rpx;
+  text-align: left;
+  line-height: 1.6;
+  color: var(--campus-text-primary);
+  background: var(--campus-surface);
+  overflow-wrap: anywhere;
+}
+.ranking-college-toggle::after,
+.ranking-class-choice::after {
+  border: 0;
+}
+.ranking-class-branch {
+  margin-left: 20rpx;
+  border-left: 2rpx solid var(--campus-border);
+  padding-left: 16rpx;
+}
+.ranking-class-node {
+  padding: 12rpx 0;
+}
+.ranking-page .ranking-class-choice--selected {
+  color: var(--campus-primary);
+  font-weight: 600;
+}
+.ranking-page .ranking-class-choice[disabled] {
+  color: var(--campus-text-secondary);
+}
+
+.ranking-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 8rpx 4rpx 24rpx;
+}
+.ranking-eyebrow,
+.ranking-result-caption,
+.ranking-section-step {
+  color: var(--campus-primary-strong);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.ranking-intro-title {
+  color: var(--campus-text-heading);
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ranking-result-card,
+.ranking-section-card {
+  background: var(--campus-surface);
+  border: 1rpx solid var(--campus-border);
+  border-radius: var(--ousea-radius-card);
+  margin-bottom: 18rpx;
+  overflow: hidden;
+}
+.ranking-result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  padding: 28rpx;
+}
+.ranking-result-rank {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  color: var(--campus-text-heading);
+}
+.ranking-result-number {
+  color: var(--campus-primary-strong);
+  font-size: 92rpx;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.ranking-result-denominator {
+  font-size: 30rpx;
+}
+.ranking-result-reason {
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ranking-result-metrics {
+  display: flex;
+  gap: 12rpx;
+}
+.ranking-result-metrics > view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 18rpx;
+  background: var(--campus-surface-subtle);
+}
+.ranking-result-metric-label {
+  color: var(--campus-text-secondary);
+  font-size: 24rpx;
+}
+.ranking-result-metric-value {
+  color: var(--campus-text-heading);
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.ranking-review-note {
+  display: block;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: var(--campus-surface-subtle);
+  color: var(--campus-text-body);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+.ranking-page .ranking-result-toggle,
+.ranking-page .ranking-action-secondary,
+.ranking-page .ranking-action-link {
+  margin: 0;
+  background: var(--campus-surface-primary);
+  color: var(--campus-primary-strong);
+  border-radius: 16rpx;
+  font-size: 27rpx;
+}
+.ranking-page .ranking-action-link {
+  background: transparent;
+}
+.ranking-page .ranking-result-toggle::after,
+.ranking-page .ranking-action-secondary::after,
+.ranking-page .ranking-action-link::after,
+.ranking-page .ranking-section-head::after,
+.ranking-page .ranking-period-option::after,
+.ranking-page .ranking-type-choice::after,
+.ranking-page .ranking-filter::after,
+.ranking-page .ranking-result-course-head::after,
+.ranking-page .ranking-action-primary::after {
+  border: 0;
+}
+.ranking-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--campus-border);
+}
+.ranking-result-filters {
+  display: flex;
+  gap: 8rpx;
+}
+.ranking-page .ranking-filter {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 12rpx 6rpx;
+  background: var(--campus-surface-subtle);
+  color: var(--campus-text-body);
+  border-radius: 14rpx;
+  font-size: 23rpx;
+  line-height: 1.3;
+}
+.ranking-page .ranking-filter--active {
+  background: var(--campus-surface-primary);
+  color: var(--campus-primary-strong);
+  font-weight: 600;
+}
+.ranking-year-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.ranking-page .ranking-year-filter {
+  flex: 0 0 auto;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12rpx 24rpx;
+}
+.ranking-result-course {
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-page .ranking-result-course-head,
+.ranking-page .ranking-section-head,
+.ranking-page .ranking-type-choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin: 0;
+  text-align: left;
+  background: transparent;
+  color: var(--campus-text-primary);
+  line-height: 1.4;
+  white-space: normal;
+}
+.ranking-page .ranking-result-course-head {
+  padding: 16rpx 0;
+}
+.ranking-result-course-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.ranking-result-course-name > text:first-child {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.ranking-result-course-score {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+  font-size: 28rpx;
+}
+.ranking-result-course-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  padding: 8rpx 4rpx 20rpx;
+  color: var(--campus-text-body);
+  font-size: 25rpx;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ranking-setup-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin: 32rpx 4rpx 16rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.ranking-page .ranking-section-head {
+  min-height: 116rpx;
+  padding: 22rpx 24rpx;
+}
+.ranking-section-head > view {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  flex: 1;
+  min-width: 0;
+}
+.ranking-section-summary {
+  color: var(--campus-text-heading);
+  font-size: 29rpx;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ranking-section-arrow {
+  flex: 0 0 auto;
+  color: var(--campus-text-secondary);
+  font-size: 34rpx;
+}
+.ranking-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 20rpx 24rpx 24rpx;
+  border-top: 1rpx solid var(--campus-border);
+}
+.ranking-page .ranking-period-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  width: 100%;
+  min-height: 88rpx;
+  margin: 0;
+  padding: 14rpx 18rpx;
+  border: 1rpx solid var(--campus-border);
+  border-radius: 16rpx;
+  background: var(--campus-surface);
+  color: var(--campus-text-body);
+  font-size: 27rpx;
+  text-align: left;
+  line-height: 1.4;
+  white-space: normal;
+}
+.ranking-page .ranking-period-option--selected {
+  border-color: var(--campus-primary);
+  background: var(--campus-surface-primary);
+  color: var(--campus-primary-strong);
+}
+.ranking-period-indicator {
+  flex: 0 0 auto;
+  font-size: 24rpx;
+}
+.ranking-section-actions {
+  display: flex;
+  padding-top: 8rpx;
+}
+.ranking-page .ranking-action-primary {
+  flex: 1;
+  margin: 0;
+  border-radius: 18rpx;
+  background: var(--campus-primary);
+  color: var(--ousea-white, #fff);
+  font-size: 28rpx;
+}
+.ranking-page .ranking-action-primary[disabled] {
+  opacity: .55;
+}
+.ranking-inline-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 18rpx;
+  background: var(--campus-surface-subtle);
+  border-radius: 16rpx;
+  color: var(--campus-text-body);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+.ranking-inline-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  color: var(--campus-text-secondary);
+  font-size: 24rpx;
+}
+.ranking-inline-meta .ranking-action-link {
+  flex: 0 0 auto;
+  padding: 0 8rpx;
+}
+.ranking-type-list {
+  border-top: 1rpx solid var(--campus-border);
+}
+.ranking-page .ranking-type-choice {
+  min-height: 98rpx;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-type-choice > view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.ranking-type-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ranking-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 16rpx;
+  border-radius: 16rpx;
+  background: var(--campus-surface-subtle);
+}
+.ranking-subsection-title,
+.ranking-field-label {
+  color: var(--campus-text-body);
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.ranking-field-error {
+  color: var(--ousea-danger-500);
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+.ranking-row > text:first-child {
+  flex: 0 0 auto;
+  max-width: 36%;
+}
+.ranking-row > text:last-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.ranking-footer {
+  z-index: 20;
+  border-top: 1rpx solid var(--campus-border);
+}
+.ranking-page .ranking-footer button[disabled] {
+  opacity: .55;
+}
+.ranking-editor-card {
+  min-height: calc(100vh - 190rpx);
+}
+.ranking-editor-card .ranking-title {
+  overflow-wrap: anywhere;
+}
+.ranking-panel-actions {
+  position: sticky;
+  z-index: 10;
+  bottom: calc(16rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin: 8rpx -12rpx -12rpx;
+  padding: 16rpx 12rpx 12rpx;
+  border-top: 1rpx solid var(--campus-border);
+  background: var(--campus-surface);
+}
+.ranking-batch-actions {
+  display: flex;
+  gap: 12rpx;
+}
+.ranking-batch-actions > button {
+  flex: 1;
+  min-width: 0;
+}
+.ranking-course-edit-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-course-edit-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  overflow-wrap: anywhere;
+  font-size: 28rpx;
+}
+.ranking-course-edit-main .ranking-row {
+  gap: 12rpx;
+  min-height: 72rpx;
+}
+.ranking-course-edit-row > switch {
+  flex: 0 0 auto;
+  margin-top: 6rpx;
+}
+.ranking-page input {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 16rpx;
+  border: 1rpx solid var(--campus-border);
+  border-radius: 16rpx;
+  background: var(--campus-surface-subtle);
+  color: var(--campus-text-body);
+}
+
+// 排名页以一张结果卡和一组连续设置承载主要信息，减少重复卡片的视觉噪声。
+.ranking-content {
+  padding-top: 22rpx;
+  padding-bottom: calc(214rpx + env(safe-area-inset-bottom));
+}
+.ranking-notice {
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+  border-color: var(--campus-surface-danger);
+  border-left: 6rpx solid var(--campus-danger);
+  background: var(--campus-surface-danger);
+  font-size: 26rpx;
+}
+.ranking-notice > text {
+  flex: 1;
+  min-width: 0;
+}
+.ranking-page .ranking-notice .ranking-action-link {
+  flex: 0 0 auto;
+  min-height: 72rpx;
+  padding: 0 10rpx;
+  color: var(--campus-text-heading);
+}
+.ranking-page .ranking-state-card {
+  gap: 0;
+  min-height: 340rpx;
+  margin-top: 12rpx;
+  padding: 40rpx 36rpx 36rpx;
+  border: 1rpx solid var(--campus-border);
+  border-top: 6rpx solid var(--campus-primary);
+  border-radius: var(--ousea-radius-card);
+}
+.ranking-state-step {
+  margin-bottom: 24rpx;
+  color: var(--campus-primary-strong);
+  font-size: 23rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+.ranking-state-title {
+  color: var(--campus-text-heading);
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ranking-state-description {
+  margin-top: 16rpx;
+  color: var(--campus-text-body);
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+.ranking-page .ranking-state-card .ranking-action-primary {
+  width: 100%;
+  flex: 0 0 auto;
+  margin-top: 42rpx;
+}
+.ranking-intro {
+  position: relative;
+  min-height: 252rpx;
+  padding: 30rpx 32rpx 38rpx;
+  margin-bottom: 30rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--campus-border);
+  border-radius: var(--ousea-radius-card);
+  background: var(--campus-surface-primary);
+}
+.ranking-intro-top,
+.ranking-result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.ranking-intro-index {
+  color: var(--campus-primary-strong);
+  font-size: 21rpx;
+  font-weight: 700;
+  letter-spacing: 3rpx;
+}
+.ranking-intro-status,
+.ranking-result-status {
+  flex: 0 0 auto;
+  padding: 8rpx 14rpx;
+  border-radius: var(--ousea-radius-pill);
+  background: var(--campus-surface);
+  color: var(--campus-primary-strong);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.ranking-intro-title {
+  display: block;
+  max-width: 88%;
+  margin-top: 26rpx;
+  color: var(--campus-text-heading);
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.36;
+}
+.ranking-intro-description {
+  display: block;
+  max-width: 86%;
+  margin-top: 16rpx;
+  color: var(--campus-text-body);
+  font-size: 26rpx;
+  line-height: 1.55;
+}
+.ranking-intro-lines {
+  position: absolute;
+  right: 28rpx;
+  bottom: 28rpx;
+  display: flex;
+  align-items: flex-end;
+  gap: 7rpx;
+  opacity: .38;
+}
+.ranking-intro-lines > view {
+  width: 10rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  background: var(--campus-primary);
+}
+.ranking-intro-lines > view:nth-child(2) { height: 50rpx; }
+.ranking-intro-lines > view:nth-child(3) { height: 72rpx; }
+.ranking-result-card {
+  gap: 0;
+  padding: 30rpx 32rpx 26rpx;
+  margin-bottom: 30rpx;
+  border: 1rpx solid var(--campus-border);
+  border-radius: var(--ousea-radius-card);
+}
+.ranking-result-caption {
+  font-size: 25rpx;
+  letter-spacing: 1rpx;
+}
+.ranking-result-status {
+  background: var(--campus-surface-primary);
+}
+.ranking-result-rank {
+  min-height: 160rpx;
+  gap: 10rpx;
+  padding: 16rpx 0 8rpx;
+}
+.ranking-result-prefix {
+  align-self: center;
+  color: var(--campus-primary-strong);
+  font-size: 25rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+.ranking-result-number {
+  font-size: 108rpx;
+  letter-spacing: -4rpx;
+}
+.ranking-result-denominator {
+  padding-bottom: 14rpx;
+  color: var(--campus-text-secondary);
+  font-size: 27rpx;
+}
+.ranking-result-reason {
+  display: block;
+  padding: 38rpx 0 28rpx;
+}
+.ranking-result-metrics {
+  gap: 0;
+  padding: 20rpx 0;
+  border-top: 1rpx solid var(--campus-border);
+  border-bottom: 1rpx solid var(--campus-border);
+}
+.ranking-result-metrics > view {
+  padding: 0 12rpx 0 0;
+  background: transparent;
+  border-radius: 0;
+}
+.ranking-result-metrics > view + view {
+  padding-left: 24rpx;
+  border-left: 1rpx solid var(--campus-border);
+}
+.ranking-result-metric-value {
+  font-size: 32rpx;
+}
+.ranking-result-card > .ranking-muted {
+  margin-top: 20rpx;
+}
+.ranking-result-toggle {
+  margin-top: 22rpx !important;
+}
+.ranking-review-note {
+  margin-top: 18rpx;
+}
+.ranking-result-list {
+  margin-top: 20rpx;
+}
+.ranking-setup-heading {
+  align-items: flex-end;
+  margin: 0 4rpx 18rpx;
+}
+.ranking-setup-heading > view {
+  display: flex;
+  flex-direction: column;
+  gap: 5rpx;
+}
+.ranking-setup-kicker {
+  color: var(--campus-primary-strong);
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+.ranking-setup-title {
+  color: var(--campus-text-heading);
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ranking-setup-list {
+  overflow: hidden;
+  border: 1rpx solid var(--campus-border);
+  border-radius: var(--ousea-radius-card);
+  background: var(--campus-surface);
+}
+.ranking-section-card {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ranking-section-card + .ranking-section-card {
+  border-top: 1rpx solid var(--campus-border);
+}
+.ranking-page .ranking-section-head {
+  min-height: 122rpx;
+  padding: 24rpx 28rpx;
+}
+.ranking-section-step {
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+.ranking-section-summary {
+  font-size: 29rpx;
+  line-height: 1.4;
+}
+.ranking-section-body {
+  padding: 22rpx 28rpx 30rpx;
+}
+.ranking-page .ranking-period-option--selected {
+  border-width: 2rpx;
+  border-color: var(--campus-primary);
+}
+.ranking-page .ranking-period-option--selected .ranking-period-indicator {
+  font-weight: 700;
+}
+.ranking-page .ranking-type-choice {
+  min-height: 104rpx;
+}
+.ranking-page .ranking-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--campus-border);
+  box-shadow: 0 -8rpx 32rpx rgba(29, 95, 214, .05);
+}
+.ranking-page .ranking-footer button {
+  width: 100%;
+  margin: 0;
+  border-radius: 18rpx;
+  font-weight: 600;
+}
+.ranking-page .ranking-editor-card {
+  padding: 32rpx;
+  border: 1rpx solid var(--campus-border);
+  border-radius: var(--ousea-radius-card);
+}
