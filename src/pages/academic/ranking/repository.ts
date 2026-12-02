@@ -14,12 +14,14 @@ export const rankingRepository = {
   profile: (isScopeCurrent?: () => boolean) => apiRequest<Profile>({ isScopeCurrent, path: '/api/v1/academic/student-profile' }),
   refreshProfile: (key: string, isScopeCurrent?: () => boolean) => apiRequest<Schema['AcademicCredentialHostingTask']>({ isScopeCurrent, path: '/api/v1/academic/credential-hosting/tasks', method: 'POST', idempotencyKey: key, data: { purpose: 'student_profile', idempotency_key: key } }),
   profileTask: (id: string, isScopeCurrent?: () => boolean) => apiRequest<Schema['AcademicCredentialHostingTask']>({ isScopeCurrent, path: `/api/v1/academic/credential-hosting/tasks/${encodeURIComponent(id)}` }),
-  options: (scope: string, period?: Rules['period'], isScopeCurrent?: () => boolean) =>
+  options: (scope: string, period?: Rules['period'], isScopeCurrent?: () => boolean, flags?: { auto_latest?: boolean; include_courses?: boolean }) =>
     apiRequest<Options>({
       isScopeCurrent,
       path: '/api/v1/academic/rankings/options',
       query: {
         scope,
+        auto_latest: flags?.auto_latest,
+        include_courses: flags?.include_courses,
         mode: period?.mode,
         periods: (period?.mode === 'academic_years'
           ? period.academic_years

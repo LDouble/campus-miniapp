@@ -139,7 +139,7 @@ async function deepPeriodConfirmationIsSingleRead() {
   assert.equal(page.calls, 0)
   const saved = page.storage.get('academic.ranking.v1.1.1.enrollment')
   assert.equal(saved.rules.period.mode, 'since_enrollment', '未确认不能覆盖已保存范围')
-  button('确认统计范围').props.onClick(); await settle()
+  button('确认统计范围').props.onClick(); await new Promise(resolve => setTimeout(resolve, 170)); await settle()
   assert.equal(page.scopeReads, initialReads + 1, '确认多个学期只读取一次范围')
   const pending = button('计算排名').props.onClick(); await settle()
   assert.deepEqual(page.computationRules.period.term_codes, ['2025-2026-2','2025-2026-3'])
@@ -162,7 +162,7 @@ async function deepPeriodStorageFailureKeepsDraft() {
   assert.equal(page.scopeReads, initialReads, '持久化失败不能请求新范围')
   assert.equal(page.storage.get('academic.ranking.v1.1.1.enrollment').rules.period.mode, 'since_enrollment')
   page.failRuleStorage = false
-  button('确认统计范围').props.onClick(); await settle()
+  button('确认统计范围').props.onClick(); await new Promise(resolve => setTimeout(resolve, 170)); await settle()
   assert.equal(page.scopeReads, initialReads + 1, '重试确认后只请求一次新范围')
   page.unload(); for (const state of page.slots) state.value?.cleanup?.()
   console.log('通过：统计范围保存失败保留选择，不请求新范围，重试后一次加载')
@@ -181,7 +181,7 @@ async function deepCombinationsAcrossPeriods() {
         await settle()
       }
     }
-    if (mode !== 'since_enrollment') { button('确认统计范围').props.onClick(); await settle() }
+    if (mode !== 'since_enrollment') { button('确认统计范围').props.onClick(); await new Promise(resolve => setTimeout(resolve, 170)); await settle() }
     select('多次考试怎么算').props.onChange('custom'); render()
     for (const makeup of ['original','actual','pass_line']) for (const retake of ['first','latest','highest','average']) for (const improvement of ['ignore','latest','highest','average']) {
       select('补考').props.onChange(makeup); render()

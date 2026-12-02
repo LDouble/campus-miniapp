@@ -5,6 +5,10 @@ const Module = require('node:module')
 const pagePath = require.resolve('../src/pages/academic/ranking/index.tsx')
 
 let page
+function disposePage() {
+  page?.unload?.()
+  for (const state of page?.slots || []) state.value?.cleanup?.()
+}
 let cursor
 function slot(initial) {
   const index = cursor++
@@ -47,7 +51,7 @@ const repository = {
   },
   profileTask: async () => ({ state: page.profileTaskState || 'running', created_at: '2026-11-30T00:00:00Z' }),
   courses: async () => ({ courses: [{ course_key: 'A', course_name: '测试课A', course_code: 'A', course_type: '专业课' }, { course_key: 'B', course_name: '测试课B', course_code: 'B', course_type: '专业课' }], versions: { view_version: 'view' } }),
-  actualMajor: async () => ({ selection: page.majorSelection }),
+  actualMajor: async () => { page.actualMajorReads = (page.actualMajorReads || 0) + 1; if (page.actualMajorFailure) throw new Error('实际班级加载失败'); return { selection: page.majorSelection } },
   saveMajor: async (target, revision) => {
     (page.majorSaveCalls ||= []).push({ target, revision })
     if (page.majorSaveFailure) { page.majorSelection = { target_group_key: 'other', revision: 8 }; throw new Error('保存失败') }
@@ -65,6 +69,8 @@ const repository = {
   }] }
   },
   profile: async () => {
+    page.profileReads = (page.profileReads || 0) + 1
+    if (page.delayProfile) await new Promise(resolve => { page.respondProfile = resolve })
     if (page.renderDuringProfileLoad) setImmediate(() => render())
     return { available: true, student_no: String(page.revision), education_level: 'undergraduate', observed_at: '2026-11-30T01:00:00Z' }
   },
@@ -124,8 +130,8 @@ const dependencies = {
   './scope': { readStableRankingScope: async (_source, _scope, _period, _level, previous) => {
     page.scopeReads = (page.scopeReads || 0) + 1
     if (page.renderDuringProfileLoad) await new Promise(resolve => setTimeout(resolve, 20))
-    const options = { visible_courses_version: 'v1', versions: { mapping_version: 'ouc-ranking-v32', view_version: 'view' }, population: { group_key: 'group' }, course_types: (page.courseTypes || courseTypes).map(t => ({ ...t, default_enabled: t.enabled })) }
-    return { options, period, previous: previous(options, period), keys: [] }
+    const options = { visible_courses: page.visibleCourses || [{ course_key: 'A', course_name: '测试课A', course_code: 'A', course_type: '专业课' }, { course_key: 'B', course_name: '测试课B', course_code: 'B', course_type: '专业课' }], visible_courses_version: 'v1', versions: { mapping_version: 'ouc-ranking-v32', view_version: 'view' }, population: { group_key: 'group' }, course_types: (page.courseTypes || courseTypes).map(t => ({ ...t, default_enabled: t.enabled })) }
+    return { options, period: _period || period, previous: previous(options, _period || period), keys: options.visible_courses.map(course => course.course_key) }
   } },
   '../../../components/keyboard-safe-input': { KeyboardSafeInput: 'Input' },
   '../../../components/custom-navbar': { __esModule: true, default: 'Navbar' },
@@ -211,6 +217,7 @@ function button(label) {
   return found
 }
 async function start() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1 }
   render()
   page.show()
@@ -246,6 +253,7 @@ async function check(responseFirst, switchIdentity) {
 }
 
 async function checkMajorFeedback() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1 }
   render()
   page.show()
@@ -279,6 +287,7 @@ async function openClassTree() {
   render()
 }
 async function checkClassTree() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1,
     majorSelection: { target_group_key: 'b', revision: 7 },
     majorCandidates: [
@@ -325,14 +334,17 @@ async function checkClassTree() {
   assert.ok(!text(page.tree).includes('同名24'), '换身份立即清除候选和当前班级')
   console.log('通过：学院班级树同名隔离、搜索、回显、保存重试和身份清理')
   for (const state of page.slots) state.value?.cleanup?.()
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1, majorCandidatesFailure: true }
   await openClassTree()
   assert.ok(text(page.tree).includes('班级加载失败'))
   page.majorCandidatesFailure = false
+  button('返回设置').props.onClick(); render()
   await button('修改修读班级').props.onClick()
   render()
   button('学院1 个班级 · 展开')
   for (const state of page.slots) state.value?.cleanup?.()
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1,
     delayMajorCandidates: true,
     majorCandidates: [{ group_key: 'old', college: '旧身份学院', class_name: '旧班', eligible: true }],
@@ -351,7 +363,8 @@ async function checkClassTree() {
   assert.ok(!text(page.tree).includes('旧身份学院'), '旧身份延迟候选不得回填')
   for (const state of page.slots) state.value?.cleanup?.()
   for (const candidates of [[], [{ group_key: 'legacy', label: '甲学院 · 旧班级', eligible: true }]]) {
-    page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1, majorCandidates: candidates }
+    disposePage()
+  page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1, majorCandidates: candidates }
     await openClassTree()
     assert.ok(text(page.tree).includes(candidates.length ? '班级信息暂未更新' : '暂无可选班级'))
     button('同学籍（不单独设置） · 当前选择')
@@ -371,6 +384,7 @@ async function checkClassYearFilter() {
   assert.deepEqual(rankingClassYears(candidates).map(year => year.label), ['全部年级', '24级', '23级', '未标注年级'])
   assert.equal(rankingClassTree(candidates)[0].classes.length, 3, '默认保留所有年级与无年份班级')
   assert.deepEqual(rankingClassTree(candidates, '甲学院', '23')[0].classes.map(c => c.group_key), ['year-23'])
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1,
     majorSelection: { target_group_key: 'year-24', revision: 7 }, majorCandidates: candidates }
   await openClassTree()
@@ -415,7 +429,8 @@ async function checkMappingDraft() {
     course_types: [{ course_type: '学生发展模块必修课', enabled: false, weight: '100', credit_limit: '10' }],
   }
   for (const stored of [oldRules, { mapping_version: 'ouc-ranking-v31', rules: oldRules }]) {
-    page = {
+    disposePage()
+  page = {
       slots: [], storage: new Map([[key, stored]]), calls: 0,
       user: 1, revision: 1, confirmMigration: false,
       courseTypes: [
@@ -553,6 +568,7 @@ async function checkCountedCourseWithoutUniqueType() {
 }
 
 async function checkProfileCreationSurvivesBackground() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1 }
   render()
   page.show()
@@ -579,6 +595,7 @@ async function checkProfileCreationSurvivesBackground() {
 }
 
 async function checkProfileCreationSurvivesUnload() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1, profileServer: new Map(), profileCreationKeys: [] }
   render()
   page.show()
@@ -590,6 +607,7 @@ async function checkProfileCreationSurvivesUnload() {
   const { storage, profileServer, profileCreationKeys } = page
   page.unload()
   for (const state of page.slots) state.value?.cleanup?.()
+  disposePage()
   page = { slots: [], storage, profileServer, profileCreationKeys, calls: 0, user: 1, revision: 1 }
   render()
   page.show()
@@ -607,6 +625,7 @@ async function checkProfileCreationSurvivesUnload() {
 }
 
 async function checkProfileCreationCannotCrossSession() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1 }
   render()
   page.show()
@@ -630,6 +649,7 @@ async function checkProfileCreationCannotCrossSession() {
 }
 
 async function checkProfileCreationQuotaFailureStopsRetry() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1,
     profileCreationFailure: Object.assign(new Error('今日学籍更新次数已用完'), { isApi: true, statusCode: 429 }) }
   render()
@@ -649,6 +669,7 @@ async function checkProfileCreationQuotaFailureStopsRetry() {
 }
 
 async function checkProfileCreationRequiresPersistentScope() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1, missingToken: true }
   render()
   page.show()
@@ -665,6 +686,7 @@ async function checkProfileCreationRequiresPersistentScope() {
 }
 
 async function checkCompletedProfileTaskCleanup(removeFails) {
+  disposePage()
   page = { slots: [], storage: new Map([['academic.ranking.profile-task.1.1', { id: 'completed-profile', user: 1, identityScopeToken: '1' }]]),
     calls: 0, user: 1, revision: 1, profileTaskState: 'succeeded', renderDuringProfileLoad: true, failTaskDeletion: removeFails }
   render()
@@ -687,6 +709,7 @@ async function checkCompletedProfileTaskCleanup(removeFails) {
 
 
 async function checkNestedTypeCourseEdits() {
+  disposePage()
   page = { slots: [], storage: new Map(), calls: 0, user: 1, revision: 1 }
   render()
   page.show()

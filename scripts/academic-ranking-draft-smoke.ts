@@ -128,44 +128,35 @@ console.log('历史草稿非法具体期与年段过滤，未确认范围保留�
 
 async function testStableRankingScope() {
   const savedScope: Rules = { ...defaults, excluded_course_keys: ['X'], course_types: [{course_type:'A',enabled:true,selection:'all'}] }
-  let attemptOptions = 0
+  let calls = 0
   const source = {
-    async options() {
-      attemptOptions++
-      return { course_types: [{course_type:attemptOptions === 1 ? 'A' : 'B', default_enabled:true}], versions:{view_version:attemptOptions === 1 ? 'v1' : 'v2'} }
+    async options(_scope: string, _period: Rules['period'], _current?: () => boolean, flags?: {auto_latest?: boolean; include_courses?: boolean}) {
+      calls++
+      assert.equal(flags?.auto_latest, true)
+      assert.equal(flags?.include_courses, true)
+      return { resolved_period: {mode:'terms',term_codes:['2025-2026-2']}, visible_courses: [{course_key:'X'}], course_types:[{course_type:'A',default_enabled:true}], versions:{view_version:'v1'} }
     },
-    async courses() { return {courses:[{course_key:'X'}],versions:{view_version:'v2'}} },
+    async courses() { throw new Error('完整选项已附课程，不允许重复请求 courses') },
   }
-  const coherent = await readStableRankingScope(source, 'enrollment', {mode:'since_enrollment'}, 'undergraduate', () => savedScope, () => true)
-  assert.equal(coherent.options.versions?.view_version,'v2')
-  assert.equal(attemptOptions,3,'读取课程列表时仍应在交付前核对一次 options 版本')
+  const coherent = await readStableRankingScope(source, 'enrollment', undefined, 'undergraduate', () => savedScope, () => true)
+  assert.equal(calls,1,'首屏与草稿核对仅请求一次 options')
+  assert.deepEqual(coherent.period?.term_codes,['2025-2026-2'])
   assert.deepEqual(reconcileRankingScope(coherent.previous,coherent.options,coherent.keys).excluded_course_keys,['X'])
   assert.deepEqual(savedScope.excluded_course_keys,['X'])
-  let calls = 0
   await assert.rejects(() => readStableRankingScope({
-    async options(){calls++;return {course_types:[{course_type:'A'}],versions:{view_version:'stable'}}},
-    async courses(){return {courses:[],versions:{view_version:'other'}}},
-  }, 'enrollment',{mode:'since_enrollment'},'undergraduate',()=>savedScope,()=>true), /持续变化/)
-  assert.equal(calls,3)
-  assert.deepEqual(savedScope.excluded_course_keys,['X'])
-  let finishingCalls = 0
-  const finalVersion = await readStableRankingScope({
-    async options(){finishingCalls++;return {course_types:[],versions:{view_version:finishingCalls===1?'old':'new'}}},
-    async courses(){throw new Error('没有单课配置，不应读取课程列表')},
-  },'enrollment',{mode:'since_enrollment'},'undergraduate',()=>({...defaults,excluded_course_keys:[]}),()=>true)
-  assert.equal(finalVersion.options.versions?.view_version,'old')
-  assert.equal(finishingCalls,1,'没有单课设置时进入页面只应读取一次 options')
-  let discoveryCalls = 0
-  const discovery = await readStableRankingScope({
-    async options(){discoveryCalls++;return {terms:[{term_code:'2025-2026-2',own_has_grades:true}],course_types:[],versions:{view_version:'same'}}},
-    async courses(){throw new Error('未配置单课，不应读取课程列表')},
-  },'enrollment',undefined,'undergraduate',()=>({...defaults,excluded_course_keys:[]}),()=>true)
-  assert.deepEqual(discovery.period?.term_codes,['2025-2026-2'])
-  assert.equal(discoveryCalls,2,'首次发现本人最新学期后需要按该学期再取一次选项')
-  await assert.rejects(() => readStableRankingScope({
-    async options(){return {course_types:[]}}, async courses(){return {courses:[]}},
+    async options(){return {course_types:[]}},
   },'enrollment',{mode:'since_enrollment'},'undergraduate',()=>savedScope,()=>true),/版本缺失/)
-  console.log('跨版本课程读取整体重试、持续变化保留原草稿、结束边界与缺失版本检查通过')
+  await assert.rejects(() => readStableRankingScope({
+    async options(){return {versions:{view_version:'v1'}}},
+  },'enrollment',{mode:'since_enrollment'},'undergraduate',()=>savedScope,()=>true),/课程清单缺失/)
+  await assert.rejects(() => readStableRankingScope({
+    async options(){return {visible_courses:[],versions:{view_version:'v1'}}},
+  },'enrollment',undefined,'undergraduate',()=>savedScope,()=>true),/统计期缺失/)
+  const pending = await readStableRankingScope({
+    async options(){return {resolved_period:{mode:'terms',term_codes:[]},versions:{view_version:'v1'}}},
+  },'enrollment',{mode:'terms',term_codes:[]},'undergraduate',()=>savedScope,()=>true)
+  assert.deepEqual(pending.keys,[],'未完成的统计期保持既有课程规则')
+  console.log('一次 options 完成自动学期发现、完整课程核对与缺失契约保护检查通过')
 }
 void testStableRankingScope().catch(error => { console.error(error); process.exitCode = 1 })
 

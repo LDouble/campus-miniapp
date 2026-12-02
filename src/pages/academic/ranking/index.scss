@@ -811,3 +811,15 @@
   border: 1rpx solid var(--campus-border);
   border-radius: var(--ousea-radius-card);
 }
+
+.ranking-major-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  padding: 24rpx 0;
+}
+.ranking-major-skeleton > view {
+  height: 64rpx;
+  border-radius: 16rpx;
+  background: var(--campus-surface-subtle);
+}

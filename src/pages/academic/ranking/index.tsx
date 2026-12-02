@@ -122,6 +122,7 @@ export default function RankingPage() {
   const [typeAdvanced, setTypeAdvanced] = useState(false)
   const editorScope = useRef<{ courses?: string; view?: string }>()
   const majorRevision = useRef('0')
+  const actualSelectionLoaded = useRef(false)
   const [mergeTarget, setMergeTarget] = useState('')
   const [courseOverrides, setCourseOverrides] = useState<NonNullable<Rules['type_overrides']>>([])
   const [courses, setCourses] = useState<Course[]>([])
@@ -133,6 +134,12 @@ export default function RankingPage() {
   const [typeQuery, setTypeQuery] = useState('')
   const [majorSelection, setMajorSelection] = useState<Awaited<ReturnType<typeof rankingRepository.actualMajor>>['selection']>()
   const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [majorLoading, setMajorLoading] = useState(false)
+  const candidateCache = useRef<{ identity: number; token: string; data: Candidate[] }>()
+  const candidatePending = useRef<{ identity: number; token: string; promise: Promise<void> }>()
+  const periodTimer = useRef<ReturnType<typeof setTimeout>>()
+  const [refreshing, setRefreshing] = useState(false)
+  const [scopeReady, setScopeReady] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const activeCalculation = useRef<number>()
   const resumeCalculation = useRef<() => void>()
@@ -195,6 +202,13 @@ export default function RankingPage() {
     setCourses([])
     setExcluded([])
     setCourseOverrides([])
+    actualSelectionLoaded.current = false
+    candidateCache.current = undefined
+    candidatePending.current = undefined
+    setMajorLoading(false)
+    setRefreshing(false)
+    clearTimeout(periodTimer.current)
+    setScopeReady(false)
     setCandidates([])
     setMajorSelection(undefined)
     setExpandedCollege('')
@@ -240,6 +254,13 @@ export default function RankingPage() {
     setCourses([])
     setExcluded([])
     setCourseOverrides([])
+    actualSelectionLoaded.current = false
+    candidateCache.current = undefined
+    candidatePending.current = undefined
+    setMajorLoading(false)
+    setRefreshing(false)
+    clearTimeout(periodTimer.current)
+    setScopeReady(false)
     setCandidates([])
     setMajorSelection(undefined)
     setExpandedCollege('')
@@ -272,7 +293,6 @@ export default function RankingPage() {
   }
   const invalidate = () => {
     serial.current++
-    setBusy(false)
     setResult(undefined)
     setError('')
   }
@@ -282,7 +302,12 @@ export default function RankingPage() {
       Taro.setStorageSync(key, { mapping_version: mappingDraft.current?.version || '', rules: next } satisfies RankingDraft)
     } catch { throw new Error('设置未保存，请检查设备存储空间后重试') }
   }
-  const change = (next: Rules) => {
+  const change = (next: Rules, changingPeriod = false) => {
+    if (busy) return false
+    if (!scopeReady && !changingPeriod) {
+      setError('正在更新排名范围，请稍后再修改计分规则')
+      return false
+    }
     try {
       // 先保存再发布配置，写入失败时保留原规则和编辑草稿。
       saveRules(draftKey(), next)
@@ -299,25 +324,74 @@ export default function RankingPage() {
     period?: Rules['period'],
     reset = false,
     minimumObservedAt?: string,
+    quiet = false,
+    refreshIdentity = false,
   ) => {
     if (identityMismatch.current) return false
     if (!pageSessionCurrent()) return false
     const request = ++serial.current
     const identity = getCredentialRevision()
     pendingLoad.current = { scope: nextScope, period, reset }
-    setOptions(undefined)
-    setCourseConfirmation(undefined)
+    if (!quiet) setCourseConfirmation(undefined)
+    setScopeReady(false)
     setResult(undefined)
     setPeriodDraft(undefined)
-    setBusy(true)
+    setRefreshing(true)
+    if (!quiet) setBusy(true)
     setError('')
     setProfileIncomplete(false)
     setTrainingNotEligible(false)
     setPendingProfileUpdate(undefined)
     try {
-      const own = await rankingRepository.profile(() => currentRequest(request, identity))
-      if (!currentRequest(request, identity)) return false
       const credential = loadAcademicCredential(getActiveAcademicUserId())
+      const key = draftKey(nextScope)
+      const stored = key ? readRankingDraft(Taro.getStorageSync<unknown>(key)) : undefined
+      const saved = reset ? stored?.rules : undefined
+      if (reset && saved?.schema_version === 1 && key) legacyDrafts.current.add(key)
+      const requestedPeriod = period ?? (reset ? saved?.period : rules.period)
+      const selectedPeriod = sanitizeRankingPeriod(requestedPeriod, credential.educationLevel)
+      const removedPeriods = (requestedPeriod?.term_codes?.length || 0) > (selectedPeriod?.term_codes?.length || 0) ||
+        (requestedPeriod?.academic_years?.length || 0) > (selectedPeriod?.academic_years?.length || 0)
+      // 首屏三路同时开始；切换统计期和人群复用已验证学籍，回前台才静默核对身份。
+      const needsProfile = !profileRef.current || !!minimumObservedAt || refreshIdentity
+      const profileSession = getPageSessionGeneration()
+      const profileUser = getActiveAcademicUserId()
+      const identityScopeCurrent = () => alive.current && pageSessionCurrent() && profileSession === getPageSessionGeneration() &&
+        profileUser === getActiveAcademicUserId() && identity === getCredentialRevision() &&
+        credential.identityScopeToken === identityToken() && !identityMismatch.current
+      const [own, stable, actual] = await Promise.all([
+        needsProfile ? rankingRepository.profile(identityScopeCurrent).then(freshProfile => {
+          // 身份校验不被本地规则与范围操作取消，远端换绑必须持续清除旧身份视图。
+          if (identityScopeCurrent()) {
+            const changed = freshProfile.available && (credential.studentNo.trim() !== freshProfile.student_no || credential.educationLevel !== freshProfile.education_level)
+            if (changed || profileRef.current && !sameStudentIdentity(profileRef.current, freshProfile)) {
+              rejectChangedIdentity()
+              throw new Error('教务身份已变化，请重新验证绑定')
+            }
+            // 学籍可用性独立发布，选项接口失败时仍保留更新学籍与重试入口。
+            setProfile(freshProfile)
+          }
+          return freshProfile
+        }) : Promise.resolve(profileRef.current!),
+        readStableRankingScope(
+          rankingRepository, nextScope, selectedPeriod, credential.educationLevel,
+          (data, effectivePeriod) => reset ? restoreRankingRules(saved, incompletePeriod(effectivePeriod) ? { ...data, course_types: undefined } : data, initialRules) : rules,
+          () => currentRequest(request, identity),
+        ),
+        credential.educationLevel === 'undergraduate' && (needsProfile || !actualSelectionLoaded.current)
+          ? rankingRepository.actualMajor(() => currentRequest(request, identity)).then(selection => {
+            if (currentRequest(request, identity)) {
+              actualSelectionLoaded.current = true
+              setMajorSelection(selection.selection)
+              majorRevision.current = String(selection.selection?.revision || 0)
+            }
+            return selection
+          }).catch(e => {
+            if (currentRequest(request, identity)) actualSelectionLoaded.current = false
+            throw e
+          }) : Promise.resolve(undefined),
+      ])
+      if (!currentRequest(request, identity)) return false
       const boundIdentityChanged = own.available && (credential.studentNo.trim() !== own.student_no ||
         credential.educationLevel !== own.education_level)
       if (boundIdentityChanged || profileRef.current && !sameStudentIdentity(profileRef.current, own)) {
@@ -330,21 +404,7 @@ export default function RankingPage() {
         setError('学籍归档处理中，请稍候')
         return false
       }
-      const key = draftKey(nextScope)
-      const stored = key ? readRankingDraft(Taro.getStorageSync<unknown>(key)) : undefined
-      const saved = reset ? stored?.rules : undefined
-      if (reset && saved?.schema_version === 1 && key) legacyDrafts.current.add(key)
-      const requestedPeriod = period ?? (reset ? saved?.period : rules.period)
-      const selectedPeriod = sanitizeRankingPeriod(requestedPeriod, own.education_level)
-      const removedPeriods = (requestedPeriod?.term_codes?.length || 0) > (selectedPeriod?.term_codes?.length || 0) ||
-        (requestedPeriod?.academic_years?.length || 0) > (selectedPeriod?.academic_years?.length || 0)
-      const stable = await readStableRankingScope(
-        rankingRepository, nextScope, selectedPeriod, own.education_level,
-        (data, effectivePeriod) => reset ? restoreRankingRules(saved, incompletePeriod(effectivePeriod) ? { ...data, course_types: undefined } : data, initialRules) : rules,
-        () => currentRequest(request, identity),
-      )
       const { options: data, period: effectivePeriod, previous, keys } = stable
-      const actual = nextScope === 'actual_major' ? await rankingRepository.actualMajor(() => currentRequest(request, identity)) : undefined
       const unfinished = incompletePeriod(effectivePeriod)
       if (unfinished) {
         if (!currentRequest(request, identity)) return false
@@ -352,8 +412,8 @@ export default function RankingPage() {
         setPendingPeriod(effectivePeriod)
         setExpandedSection('period')
         setRules(previous)
-        setMajorSelection(actual?.selection)
-        majorRevision.current = String(actual?.selection?.revision || 0)
+        if (actual) { setMajorSelection(actual.selection); majorRevision.current = String(actual.selection?.revision || 0) }
+        setScopeReady(true)
         if (removedPeriods) setError('已移除不支持的统计期，请重新选择范围')
         return true
       }
@@ -387,8 +447,8 @@ export default function RankingPage() {
         setError('课程范围已更新，尚未保存的编辑已放弃，请重新选择课程')
       }
       setResult(undefined)
-      setMajorSelection(actual?.selection)
-      majorRevision.current = String(actual?.selection?.revision || 0)
+      if (actual) { setMajorSelection(actual.selection); majorRevision.current = String(actual.selection?.revision || 0) }
+      setScopeReady(true)
       setOptions(data)
       seenCourseScopes.current.set(memoryKey, { version: coursesVersion, needsPrompt })
       setCourseConfirmation({ key: confirmationKey, memoryKey, version: coursesVersion, needsPrompt })
@@ -412,7 +472,7 @@ export default function RankingPage() {
       }
       return false
     } finally {
-      if (currentRequest(request, identity)) setBusy(false)
+      if (currentRequest(request, identity)) { setBusy(false); setRefreshing(false) }
     }
   }
   useDidShow(() => {
@@ -454,6 +514,13 @@ export default function RankingPage() {
       setExcluded([])
       setCourseOverrides([])
       setPanel('main')
+      actualSelectionLoaded.current = false
+      candidateCache.current = undefined
+      candidatePending.current = undefined
+      setMajorLoading(false)
+      setRefreshing(false)
+      clearTimeout(periodTimer.current)
+      setScopeReady(false)
       setCandidates([])
       setMajorSelection(undefined)
       setExpandedCollege('')
@@ -482,7 +549,7 @@ export default function RankingPage() {
         else setPendingProfileUpdate(refreshed)
       }).catch(e => { if (currentRequest(request, identity)) setError(message(e)) })
     } else if (options) {
-      void load(scope, rules.period)
+      void load(scope, rules.period, false, undefined, true, true)
     } else {
       const pending = pendingLoad.current
       void load(pending.scope, pending.period, pending.reset)
@@ -569,11 +636,13 @@ export default function RankingPage() {
   }, [profileTask, scope, rules.period, panel])
   useDidHide(() => {
     alive.current = false
+    clearTimeout(periodTimer.current)
     // 已提交的计算继续使用原请求。其余页面读取仍在隐藏时失效。
     if (activeCalculation.current !== serial.current) serial.current++
   })
   useUnload(() => {
     alive.current = false
+    clearTimeout(periodTimer.current)
     serial.current++
     activeCalculation.current = undefined
     resumeCalculation.current?.()
@@ -588,15 +657,20 @@ export default function RankingPage() {
       const saved = await rankingRepository.saveMajor(target, majorRevision.current, () => currentRequest(request, identity))
       if (!currentRequest(request, identity)) return
       majorRevision.current = String(saved.selection?.revision || 0)
+      setMajorSelection(saved.selection)
+      actualSelectionLoaded.current = true
       setPanel('main')
       setPendingPeriod(undefined)
       invalidate()
-      await load(scope, undefined, true)
+      setBusy(false)
+      if (scope === 'actual_major') await load('actual_major', undefined, true, undefined, true)
     } catch (e) {
       if (!currentRequest(request, identity)) return
       const refreshed = await Promise.all([rankingRepository.actualMajor(() => currentRequest(request, identity)), rankingRepository.candidates(() => currentRequest(request, identity))]).catch(() => null)
       if (!currentRequest(request, identity)) return
       if (refreshed) {
+        actualSelectionLoaded.current = true
+        candidateCache.current = { identity, token: identityToken(), data: refreshed[1].candidates || [] }
         majorRevision.current = String(refreshed[0].selection?.revision || 0)
         setMajorSelection(refreshed[0].selection)
         setCandidates(refreshed[1].candidates || [])
@@ -604,26 +678,50 @@ export default function RankingPage() {
       setError(`${message(e)}，请确认最新选择后重试`)
     } finally { if (currentRequest(request, identity)) setBusy(false) }
   }
+  const loadCandidates = (): Promise<void> => {
+    const identity = getCredentialRevision()
+    const token = identityToken()
+    if (!pageSessionCurrent() || !token) return Promise.resolve()
+    if (candidateCache.current?.identity === identity && candidateCache.current.token === token) {
+      setCandidates(candidateCache.current.data)
+      return Promise.resolve()
+    }
+    if (candidatePending.current?.identity === identity && candidatePending.current.token === token) return candidatePending.current.promise
+    const session = getPageSessionGeneration()
+    const current = () => alive.current && pageSessionCurrent() && getPageSessionGeneration() === session &&
+      identity === getCredentialRevision() && token === identityToken() && !identityMismatch.current
+    setMajorLoading(true)
+    const promise = rankingRepository.candidates(current).then(data => {
+      if (!current()) return
+      const next = data.candidates || []
+      candidateCache.current = { identity, token, data: next }
+      setCandidates(next)
+      setExpandedCollege(next.find(c => c.group_key === majorSelection?.target_group_key)?.college?.trim() || '')
+    }).finally(() => {
+      if (candidatePending.current?.promise === promise) candidatePending.current = undefined
+      if (current()) setMajorLoading(false)
+    })
+    candidatePending.current = { identity, token, promise }
+    return promise
+  }
+  useEffect(() => {
+    if (!options || profile?.education_level !== 'undergraduate') return
+    const timer = setTimeout(() => { void loadCandidates().catch(() => undefined) }, 300)
+    return () => clearTimeout(timer)
+    // 缓存按教务身份隔离，范围更新后复用候选；预热失败由用户打开面板时重试。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, profile?.education_level])
   const openMajorPanel = async () => {
     if (busy || !pageSessionCurrent()) return
-    const identity = getCredentialRevision()
-    const request = ++serial.current
-    setBusy(true)
+    setPanel('major')
+    setMajorQuery('')
+    setMajorYear('')
     setError('')
-    try {
-      const [data, current] = await Promise.all([rankingRepository.candidates(() => currentRequest(request, identity)), rankingRepository.actualMajor(() => currentRequest(request, identity))])
-      if (!currentRequest(request, identity)) return
-      const next = data.candidates || []
-      majorRevision.current = String(current.selection?.revision || 0)
-      setMajorSelection(current.selection)
-      setCandidates(next)
-      setMajorQuery('')
-      setMajorYear('')
-      setExpandedCollege(next.find(c => c.group_key === current.selection?.target_group_key)?.college?.trim() || '')
-      setPanel('major')
-    } catch (e) {
-      if (currentRequest(request, identity)) setError(message(e))
-    } finally { if (currentRequest(request, identity)) setBusy(false) }
+    const identity = getCredentialRevision()
+    const token = identityToken()
+    try { await loadCandidates() } catch (e) {
+      if (alive.current && pageSessionCurrent() && identity === getCredentialRevision() && token === identityToken()) setError(message(e))
+    }
   }
   const majorGroups = rankingClassTree(candidates, majorQuery, majorYear)
   const majorYears = rankingClassYears(candidates)
@@ -633,7 +731,7 @@ export default function RankingPage() {
   const mergedSources = new Set((rules.type_merges || []).flatMap(m => m.source_types || []))
   const effectiveTypes = effectiveTypeRules(rules)
   const calculate = async () => {
-    if (busy || !options || activeCalculation.current !== undefined || !pageSessionCurrent()) return
+    if (busy || !scopeReady || !options || activeCalculation.current !== undefined || !pageSessionCurrent()) return
     if (pendingProfileUpdate) { setError('学籍已更新，请先刷新排名设置后重新计算'); return }
     if (pendingPeriod) { setError(pendingPeriod.mode === 'academic_years' ? '请选择学年' : '请选择学期'); return }
     const types = effectiveTypes
@@ -792,38 +890,14 @@ export default function RankingPage() {
     const pending = pendingLoad.current
     await load(pending.scope, pending.period, pending.reset)
   }
-  const openCourses = async () => {
-    if (!typeDraft || !pageSessionCurrent()) return
-    setBusy(true)
+  const openCourses = () => {
+    if (!typeDraft || !pageSessionCurrent() || !scopeReady) return
     setError('')
-    const identity = getCredentialRevision()
-    const request = ++serial.current
-    try {
-      const data = await rankingRepository.courses(
-        scope,
-        rules.period,
-        typeDraft.course_type || '',
-        () => currentRequest(request, identity),
-      )
-      if (
-        alive.current &&
-        identity === getCredentialRevision() &&
-        request === serial.current
-      ) {
-        if (!data.versions?.view_version || data.versions.view_version !== options?.versions?.view_version) {
-          setError('课程范围已变化，请保存或放弃本页修改后重新加载')
-          return
-        }
-        setCourses(data.courses || []); setCourseOverrides(rules.type_overrides || [])
-        setExcluded(rules.excluded_course_keys || [])
-        setQuery('')
-        setPanel('courses')
-      }
-    } catch (e) {
-      if (currentRequest(request, identity)) setError(message(e))
-    } finally {
-      if (currentRequest(request, identity)) setBusy(false)
-    }
+    setCourses((options?.visible_courses || []).filter(course => course.course_type === typeDraft.course_type))
+    setCourseOverrides(rules.type_overrides || [])
+    setExcluded(rules.excluded_course_keys || [])
+    setQuery('')
+    setPanel('courses')
   }
   const visibleCourses = courses.filter((c) =>
     `${c.course_name} ${c.course_code}`.includes(query),
@@ -840,9 +914,15 @@ export default function RankingPage() {
       setPendingPeriod(selection.pending)
       return true
     }
-    if (!change(selection.rules)) return false
+    if (!change(selection.rules, true)) return false
     setPendingPeriod(undefined)
-    void load(scope, period)
+    clearTimeout(periodTimer.current)
+    const identity = getCredentialRevision()
+    const request = serial.current
+    setScopeReady(false)
+    periodTimer.current = setTimeout(() => {
+      if (currentRequest(request, identity)) void load(scope, period)
+    }, 150)
     return true
   }
   const confirmPeriod = () => {
@@ -875,6 +955,7 @@ export default function RankingPage() {
             <Button className='ranking-action-link' hoverClass='none' onClick={() => setError('')}>知道了</Button>
           </View>
         )}
+        {refreshing && options && <Text className='ranking-muted'>正在更新范围…</Text>}
         {!options && !profile ? (
           <View className='ranking-card ranking-state-card'>
             <Text className='ranking-state-step'>成绩排名 · {sessionExpired ? '会话已更新' : '准备中'}</Text>
@@ -1017,7 +1098,7 @@ export default function RankingPage() {
                       const merged = mergedSources.has(type.course_type || '')
                       const status = merged ? `合并至 ${resolvedType(rules.type_merges, type.course_type || '') || '类型待确认'}` : type.enabled ? type.selection === 'highest' ? '高分优先' : type.selection === 'earliest' ? '先修优先' : '全部计入' : '已排除'
                       const limit = !merged && type.enabled && type.selection !== 'all' ? `${type.credit_limit ? `最多 ${type.credit_limit} 学分` : ''}${type.max_courses ? `${type.credit_limit ? ' · ' : ''}最多 ${type.max_courses} 门` : ''}` : ''
-                      return <Button key={type.course_type} className='ranking-type-choice' hoverClass='none' disabled={busy} onClick={() => { editorScope.current = { courses: options.visible_courses_version, view: options.versions?.view_version }; setTypeDraft({ ...type }); setTypeAdvanced(false); setMergeTarget(rules.type_merges?.find(merge => merge.source_types?.includes(type.course_type || ''))?.target_type || ''); setQuery(''); setPanel('type') }}>
+                      return <Button key={type.course_type} className='ranking-type-choice' hoverClass='none' disabled={busy || !scopeReady} onClick={() => { editorScope.current = { courses: options.visible_courses_version, view: options.versions?.view_version }; setTypeDraft({ ...type }); setTypeAdvanced(false); setMergeTarget(rules.type_merges?.find(merge => merge.source_types?.includes(type.course_type || ''))?.target_type || ''); setQuery(''); setPanel('type') }}>
                         <View><Text className='ranking-type-name'>{name}</Text><Text className='ranking-muted'>{status}{limit ? ` · ${limit}` : ''}{rules.aggregation === 'by_type' && !merged && type.enabled ? ` · 权重 ${type.weight || '未设置'}%` : ''}</Text></View><Text className='ranking-section-arrow'>›</Text>
                       </Button>
                     })}
@@ -1029,22 +1110,22 @@ export default function RankingPage() {
                   <View><Text className='ranking-section-step'>04 · 怎么计分</Text><Text className='ranking-section-summary'>{attemptChoices.find(choice => choice[0] === rules.attempts?.preset)?.[1] || '按教务当前记录'} · {rules.aggregation === 'by_type' ? '按类型加权' : '课程合并计算'}</Text></View><Text className='ranking-section-arrow'>{expandedSection === 'scoring' ? '⌃' : '›'}</Text>
                 </Button>
                 {expandedSection === 'scoring' && <View className='ranking-section-body'>
-                  <Select disabled={busy} label='总分方式' value={rules.aggregation} choices={[[ 'combined', '所有课程一起算' ], [ 'by_type', '按课程类型分配权重' ]]} onChange={value => change({ ...rules, aggregation: value })} />
-                  {rules.aggregation === 'by_type' && <View className='ranking-inline-notice'><Text>各类型权重合计须为 100%，可在上方课程类型中逐项调整。</Text><Button className='ranking-action-secondary' hoverClass='none' disabled={busy || !effectiveTypes.some(type => type.enabled)} onClick={() => { if (!busy) change(distributeRankingTypeWeights(rules)) }}>平均分配权重</Button></View>}
+                  <Select disabled={busy || !scopeReady} label='总分方式' value={rules.aggregation} choices={[[ 'combined', '所有课程一起算' ], [ 'by_type', '按课程类型分配权重' ]]} onChange={value => change({ ...rules, aggregation: value })} />
+                  {rules.aggregation === 'by_type' && <View className='ranking-inline-notice'><Text>各类型权重合计须为 100%，可在上方课程类型中逐项调整。</Text><Button className='ranking-action-secondary' hoverClass='none' disabled={busy || !scopeReady || !effectiveTypes.some(type => type.enabled)} onClick={() => { if (!busy) change(distributeRankingTypeWeights(rules)) }}>平均分配权重</Button></View>}
                   {rankingTypeWeightError(rules) && <Text className='ranking-field-error'>{rankingTypeWeightError(rules)}</Text>}
-                  <Select disabled={busy} label='多次考试' value={rules.attempts?.preset} choices={attemptChoices.filter(choice => options.available_attempt_presets?.includes(choice[0]) || choice[0] === 'current')} onChange={value => change({ ...rules, attempts: selectAttemptPreset(rules.attempts, value) })} />
+                  <Select disabled={busy || !scopeReady} label='多次考试' value={rules.attempts?.preset} choices={attemptChoices.filter(choice => options.available_attempt_presets?.includes(choice[0]) || choice[0] === 'current')} onChange={value => change({ ...rules, attempts: selectAttemptPreset(rules.attempts, value) })} />
                   {rules.attempts?.preset === 'custom' && <View className='ranking-subsection'>
                     <Text className='ranking-subsection-title'>分别处理每种情况</Text>
-                    <Select disabled={busy} label='补考' value={rules.attempts.makeup} choices={[[ 'original', '保留原考' ], [ 'actual', '补考实际分' ], [ 'pass_line', '补考通过按及格线' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, makeup: value } })} />
-                    <Select disabled={busy} label='重修' value={rules.attempts.retake} choices={[[ 'first', '首次' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '各次平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, retake: value } })} />
-                    <Select disabled={busy} label='刷分' value={rules.attempts.improvement} choices={[[ 'ignore', '不算' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '首次通过与刷分平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, improvement: value } })} />
+                    <Select disabled={busy || !scopeReady} label='补考' value={rules.attempts.makeup} choices={[[ 'original', '保留原考' ], [ 'actual', '补考实际分' ], [ 'pass_line', '补考通过按及格线' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, makeup: value } })} />
+                    <Select disabled={busy || !scopeReady} label='重修' value={rules.attempts.retake} choices={[[ 'first', '首次' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '各次平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, retake: value } })} />
+                    <Select disabled={busy || !scopeReady} label='刷分' value={rules.attempts.improvement} choices={[[ 'ignore', '不算' ], [ 'latest', '最近' ], [ 'highest', '最高' ], [ 'average', '首次通过与刷分平均' ]]} onChange={value => change({ ...rules, attempts: { ...rules.attempts, improvement: value } })} />
                   </View>}
                   <Button className='ranking-action-link' hoverClass='none' onClick={() => setAdvanced(!advanced)}>{advanced ? '收起特殊成绩设置' : '特殊成绩与平均方式'}</Button>
                   {advanced && <View className='ranking-subsection'>
-                    <Select disabled={busy} label='平均方式' value={rules.weighting} choices={[[ 'credit', '按学分加权' ], [ 'equal', '每门课一样重要' ]]} onChange={value => change({ ...rules, weighting: value })} />
-                    <Select disabled={busy} label='五级制' value={rules.grade_levels} choices={[[ 'convert', '按小程序规则换算' ], [ 'ignore', '不计入' ]]} onChange={value => change({ ...rules, grade_levels: value })} />
-                    <Select disabled={busy} label='二级制' value={rules.binary_grades} choices={[[ 'ignore', '不计入' ], [ 'convert', '通过 85 分，不通过 0 分' ]]} onChange={value => change({ ...rules, binary_grades: value })} />
-                    <Select disabled={busy} label='免修成绩' value={rules.exemption} choices={exemptionChoices} onChange={value => change({ ...rules, exemption: value })} />
+                    <Select disabled={busy || !scopeReady} label='平均方式' value={rules.weighting} choices={[[ 'credit', '按学分加权' ], [ 'equal', '每门课一样重要' ]]} onChange={value => change({ ...rules, weighting: value })} />
+                    <Select disabled={busy || !scopeReady} label='五级制' value={rules.grade_levels} choices={[[ 'convert', '按小程序规则换算' ], [ 'ignore', '不计入' ]]} onChange={value => change({ ...rules, grade_levels: value })} />
+                    <Select disabled={busy || !scopeReady} label='二级制' value={rules.binary_grades} choices={[[ 'ignore', '不计入' ], [ 'convert', '通过 85 分，不通过 0 分' ]]} onChange={value => change({ ...rules, binary_grades: value })} />
+                    <Select disabled={busy || !scopeReady} label='免修成绩' value={rules.exemption} choices={exemptionChoices} onChange={value => change({ ...rules, exemption: value })} />
                     <Text className='ranking-muted'>选择最高分时，参照人数不足的免修课不计入。</Text>
                   </View>}
                 </View>}
@@ -1126,9 +1207,9 @@ export default function RankingPage() {
             <Button
               className='ranking-action-primary'
               hoverClass='none'
-              disabled={busy || !options}
+              disabled={busy || !scopeReady || !options}
               onClick={() => {
-                if (busy || !options) return
+                if (busy || !scopeReady || !options) return
                 if (
                   !mergeTarget && typeDraft.enabled && typeDraft.selection !== 'all' &&
                   !hasCourseLimit(typeDraft)
@@ -1224,9 +1305,9 @@ export default function RankingPage() {
             <Button
               className='ranking-action-primary'
               hoverClass='none'
-              disabled={busy || !options}
+              disabled={busy || !scopeReady || !options}
               onClick={() => {
-                if (busy || !options) return
+                if (busy || !scopeReady || !options) return
                 if (change({ ...rules, excluded_course_keys: excluded, type_overrides: courseOverrides })) setPanel('type')
               }}
             >
@@ -1255,7 +1336,8 @@ export default function RankingPage() {
             </View>
             <Text className='ranking-muted'>可选择不同年级的班级。先展开学院，再选择班级，是否可选仍按修读课程校验。</Text>
             <Button hoverClass='none' disabled={busy} onClick={() => void saveMajor('')}>同学籍（不单独设置）{!majorSelection?.target_group_key ? ' · 当前选择' : ''}</Button>
-            {majorGroups.length === 0 && <Text className='ranking-muted'>{majorQuery.trim() || majorYear ? '没有匹配的学院或班级，请调整搜索词或年级' : candidates.length && !completeMajorGroups.length ? '班级信息暂未更新，请重新加载后再选择' : '暂无可选班级，请稍后重新加载'}</Text>}
+            {majorLoading && <View className='ranking-major-skeleton' aria-label='正在加载班级'><View /><View /><View /><Text className='ranking-muted'>正在准备可选班级…</Text></View>}
+            {!majorLoading && majorGroups.length === 0 && <Text className='ranking-muted'>{majorQuery.trim() || majorYear ? '没有匹配的学院或班级，请调整搜索词或年级' : candidates.length && !completeMajorGroups.length ? '班级信息暂未更新，请重新加载后再选择' : '暂无可选班级，请稍后重新加载'}</Text>}
             {majorGroups.map(({ college, classes }) => (
               <View key={college} className='ranking-college'>
                 <Button hoverClass='none' className='ranking-college-toggle' disabled={busy} onClick={() => setExpandedCollege(expandedCollege === college ? '' : college)}>
@@ -1272,7 +1354,7 @@ export default function RankingPage() {
                 ))}</View>}
               </View>
             ))}
-            <Button hoverClass='none' disabled={busy} onClick={openMajorPanel}>重新加载班级</Button>
+            <Button hoverClass='none' disabled={busy || majorLoading} onClick={() => { candidateCache.current = undefined; void openMajorPanel() }}>重新加载班级</Button>
             <Button hoverClass='none' disabled={busy} onClick={() => setPanel('main')}>返回设置</Button>
           </View>
         )}
@@ -1282,7 +1364,7 @@ export default function RankingPage() {
           <Text className='ranking-muted'>{periodDirty ? '统计范围有未确认的修改' : busy && result ? '上次结果仍可查看，正在更新' : '每次成功计算计1次'}</Text>
           <Button
             hoverClass='none'
-            disabled={busy || !!pendingPeriod || !!pendingProfileUpdate}
+            disabled={busy || !scopeReady || !!pendingPeriod || !!pendingProfileUpdate}
             loading={busy}
             onClick={() => periodDirty ? setExpandedSection('period') : void calculate()}
           >

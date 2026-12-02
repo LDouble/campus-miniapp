@@ -30,7 +30,7 @@
     "test:academic-credential-repeat": "ts-node --transpile-only scripts/academic-credential-repeat-smoke.ts",
     "test:academic-verification-refresh": "ts-node --transpile-only scripts/academic-verification-refresh-smoke.ts",
     "test:academic-calculations": "ts-node --transpile-only scripts/academic-calculations-smoke.ts",
-    "test:academic-ranking-draft": "ts-node --transpile-only scripts/academic-ranking-draft-smoke.ts && node scripts/academic-ranking-lifecycle-smoke.cjs && node scripts/academic-ranking-state-boundaries-smoke.cjs",
+    "test:academic-ranking-draft": "ts-node --transpile-only scripts/academic-ranking-draft-smoke.ts && node scripts/academic-ranking-lifecycle-smoke.cjs && node scripts/academic-ranking-state-boundaries-smoke.cjs && node scripts/academic-ranking-performance-smoke.cjs",
     "test:academic-grades-ui": "ts-node --transpile-only scripts/academic-grades-ui-smoke.ts",
     "test:academic-schedule": "ts-node --transpile-only scripts/academic-schedule-smoke.ts",
     "test:timetable-buddy": "ts-node --transpile-only scripts/timetable-buddy-smoke.ts",

@@ -1103,7 +1103,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 获取排名设置 */
+        /** 获取排名设置（auto_latest 与 include_courses 未传时默认 false） */
         get: operations["GetRankingOptions"];
         put?: never;
         post?: never;
@@ -9720,9 +9720,12 @@ export interface components {
             defaults?: components["schemas"]["RankingRankingRuleSet"];
             population?: components["schemas"]["RankingPopulationSummary"];
             profile?: components["schemas"]["RankingStudentProfile"];
+            resolved_period?: components["schemas"]["RankingPeriodSelection"];
             terms?: components["schemas"]["RankingTermOption"][];
             versions?: components["schemas"]["RankingRankingVersions"];
             visibility_notice?: string;
+            /** @description 请求 include_courses=true 时返回当前范围与统计期的全部可见课程。 */
+            visible_courses?: components["schemas"]["RankingRankingCourse"][];
             /** @description 当前身份、人群与统计期下可单独设置的课程及类型的版本。 */
             visible_courses_version?: string;
         };
@@ -20381,6 +20384,8 @@ export interface operations {
                 periods?: string;
                 course_type?: string;
                 query?: string;
+                auto_latest?: boolean;
+                include_courses?: boolean;
             };
             header?: never;
             path?: never;
