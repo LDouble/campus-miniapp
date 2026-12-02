@@ -116,10 +116,10 @@ async function actualSelectionRetryIsIndependent() {
   await initializePerformance({actualMajorFailure:true,majorSelection:{target_group_key:'existing',target_label:'已保存班级',revision:8,effective:true}})
   assert.equal(page.actualMajorReads,1)
   page.actualMajorFailure = false
-  await button('重新加载排名设置').props.onClick(); await settle()
-  assert.equal(page.actualMajorReads,2,'实际班级失败后独立重试')
-  assert.equal(page.profileReads,1,'重试实际班级不重复查profile')
+  assert.ok(text(page.tree).includes('看看自己的成绩排第几'),'可选实际班级失败仍可使用学籍范围')
   select('排名方式').props.onChange('actual_major'); await settle()
+  assert.equal(page.actualMajorReads,2,'真正切入实际专业时独立重试')
+  assert.equal(page.profileReads,1,'重试实际班级不重复查profile')
   assert.ok(text(page.tree).includes('当前选择：已保存班级'))
   await button('修改修读班级').props.onClick(); await settle()
   const sameEnrollment = flatten(page.tree).find(n => n.type === 'Button' && text(n).startsWith('同学籍（不单独设置）'))

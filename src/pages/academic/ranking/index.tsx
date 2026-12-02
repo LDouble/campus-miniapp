@@ -55,6 +55,8 @@ const outcomeMessages: Record<string, string> = {
   insufficient_participants: '本次有效参评人数不足，暂不展示名次',
   insufficient_courses: '本次有效课程不足，暂不展示名次',
 }
+type ActualMajorSelection = Awaited<ReturnType<typeof rankingRepository.actualMajor>>['selection']
+
 const message = (error: unknown) =>
   error instanceof Error ? error.message : '暂时无法完成，请稍后重试'
 function Select({
@@ -132,7 +134,9 @@ export default function RankingPage() {
   const [majorYear, setMajorYear] = useState('')
   const [expandedCollege, setExpandedCollege] = useState('')
   const [typeQuery, setTypeQuery] = useState('')
-  const [majorSelection, setMajorSelection] = useState<Awaited<ReturnType<typeof rankingRepository.actualMajor>>['selection']>()
+  const [majorSelection, setMajorSelectionState] = useState<ActualMajorSelection>()
+  const majorSelectionRef = useRef<ActualMajorSelection>()
+  const setMajorSelection = (next: ActualMajorSelection) => { majorSelectionRef.current = next; setMajorSelectionState(next) }
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [majorLoading, setMajorLoading] = useState(false)
   const candidateCache = useRef<{ identity: number; token: string; data: Candidate[] }>()
@@ -335,7 +339,7 @@ export default function RankingPage() {
     if (!quiet) setCourseConfirmation(undefined)
     setScopeReady(false)
     setResult(undefined)
-    setPeriodDraft(undefined)
+    if (!quiet) setPeriodDraft(undefined)
     setRefreshing(true)
     if (!quiet) setBusy(true)
     setError('')
@@ -388,7 +392,9 @@ export default function RankingPage() {
             return selection
           }).catch(e => {
             if (currentRequest(request, identity)) actualSelectionLoaded.current = false
-            throw e
+            // 学籍范围不依赖实际专业，可选并行请求失败不能阻断本人班级配置。
+            if (nextScope === 'actual_major') throw e
+            return undefined
           }) : Promise.resolve(undefined),
       ])
       if (!currentRequest(request, identity)) return false
@@ -684,6 +690,7 @@ export default function RankingPage() {
     if (!pageSessionCurrent() || !token) return Promise.resolve()
     if (candidateCache.current?.identity === identity && candidateCache.current.token === token) {
       setCandidates(candidateCache.current.data)
+      setExpandedCollege(candidateCache.current.data.find(c => c.group_key === majorSelectionRef.current?.target_group_key)?.college?.trim() || '')
       return Promise.resolve()
     }
     if (candidatePending.current?.identity === identity && candidatePending.current.token === token) return candidatePending.current.promise
@@ -696,7 +703,7 @@ export default function RankingPage() {
       const next = data.candidates || []
       candidateCache.current = { identity, token, data: next }
       setCandidates(next)
-      setExpandedCollege(next.find(c => c.group_key === majorSelection?.target_group_key)?.college?.trim() || '')
+      setExpandedCollege(next.find(c => c.group_key === majorSelectionRef.current?.target_group_key)?.college?.trim() || '')
     }).finally(() => {
       if (candidatePending.current?.promise === promise) candidatePending.current = undefined
       if (current()) setMajorLoading(false)
@@ -921,7 +928,7 @@ export default function RankingPage() {
     const request = serial.current
     setScopeReady(false)
     periodTimer.current = setTimeout(() => {
-      if (currentRequest(request, identity)) void load(scope, period)
+      if (currentRequest(request, identity)) void load(scope, period, false, undefined, true)
     }, 150)
     return true
   }
