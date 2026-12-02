@@ -32,6 +32,21 @@ let credentialRevision = 0
 
 export const getCredentialRevision = () => credentialRevision
 
+const credentialListeners = new Set<() => void>()
+
+// subscribeAcademicCredential 订阅已发布的凭据变更，普通教务缓存刷新不属于身份变更。
+export const subscribeAcademicCredential = (listener: () => void) => {
+  credentialListeners.add(listener)
+  return () => { credentialListeners.delete(listener) }
+}
+
+const notifyCredentialChange = () => {
+  invalidateSharedResourceGroup('academic', { clearData: false })
+  credentialListeners.forEach(listener => {
+    try { listener() } catch { /* 已提交的凭据状态不能被页面监听异常回滚，也不能阻断其他监听。 */ }
+  })
+}
+
 const validUserId = (value: number) => Number.isSafeInteger(value) && value > 0
 
 const generateIdentityScopeToken = (): string => {
@@ -88,13 +103,17 @@ const restoreAcademicCredential = (platformUserId: number) => {
     return null
   }
 
+  const token = typeof stored.credential.identityScopeToken === 'string' && stored.credential.identityScopeToken.trim()
+    ? stored.credential.identityScopeToken : generateIdentityScopeToken()
   const credential: AcademicCredential = {
     studentNo: stored.credential.studentNo.trim(),
     password: stored.credential.password,
     educationLevel: stored.credential.educationLevel,
-    identityScopeToken: typeof stored.credential.identityScopeToken === 'string'
-      ? stored.credential.identityScopeToken
-      : '',
+    identityScopeToken: token,
+  }
+  if (stored.credential.identityScopeToken !== token) {
+    // 旧凭据必须先获得稳定的持久身份域，失败时不能发布只有运行时可用的新身份。
+    writeStoredAcademicCredential({ ...stored, credential: { ...stored.credential, identityScopeToken: token } })
   }
   credentialsByUser.set(platformUserId, credential)
   activeUserId = platformUserId
@@ -122,7 +141,7 @@ export const saveAcademicCredential = (
   }
 
   // 小程序运行期间若平台账号发生切换，不能让新账号复用旧账号的凭据。
-  if (activeUserId && activeUserId !== platformUserId) clearRuntimeCredentials()
+  if (activeUserId && activeUserId !== platformUserId) clearAcademicCredential()
 
   const normalizedCredential: AcademicCredential = {
     studentNo,
@@ -130,23 +149,23 @@ export const saveAcademicCredential = (
     educationLevel: credential.educationLevel,
     identityScopeToken: generateIdentityScopeToken(),
   }
-  credentialsByUser.set(platformUserId, normalizedCredential)
-  activeUserId = platformUserId
+  // 持久化成功才发布新凭据与代际；同账号保存失败继续保留原来可用的身份。
   writeStoredAcademicCredential({
     version: 1,
     platformUserId,
     credential: normalizedCredential,
   })
+  credentialsByUser.set(platformUserId, normalizedCredential)
+  activeUserId = platformUserId
   credentialRevision += 1
-  invalidateSharedResourceGroup('academic', { clearData: false })
+  notifyCredentialChange()
 }
 
 export const loadAcademicCredential = (platformUserId: number): AcademicCredential => {
   if (!validUserId(platformUserId)) throw new AcademicCredentialMissingError()
 
   if (activeUserId && activeUserId !== platformUserId) {
-    clearRuntimeCredentials()
-    removeStoredAcademicCredential()
+    clearAcademicCredential()
     throw new AcademicCredentialMissingError()
   }
 
@@ -168,11 +187,11 @@ export const hasAcademicCredential = (platformUserId: number) => {
 }
 
 export const clearAcademicCredential = (platformUserId?: number) => {
-  invalidateSharedResourceGroup('academic', { clearData: false })
   if (!platformUserId) {
     clearRuntimeCredentials()
     removeStoredAcademicCredential()
     credentialRevision += 1
+    notifyCredentialChange()
     return
   }
   if (!validUserId(platformUserId)) return
@@ -187,4 +206,5 @@ export const clearAcademicCredential = (platformUserId?: number) => {
   ) {
     removeStoredAcademicCredential()
   }
+  notifyCredentialChange()
 }
