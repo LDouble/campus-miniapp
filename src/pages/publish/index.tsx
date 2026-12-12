@@ -105,7 +105,7 @@ type CreateRestoreContext = {
 type PublisherForm = {
   content: string
   marketIntent: MarketplaceIntent
-  marketCategory: 'general' | 'course_material'
+  marketCategory: string
   courseName: string
   courseCode: string
   academicPeriodId: string
@@ -753,7 +753,7 @@ export default function PublishPage() {
       campus: isCampusName(item.campus) ? item.campus : '',
       content: restoreStickerContent(item.description),
       marketIntent: item.intent,
-      marketCategory: item.category as PublisherForm['marketCategory'],
+      marketCategory: item.category,
       courseName: item.course_name || '',
       courseCode: item.course_code || '',
       academicPeriodId: item.academic_period_id || '',
