@@ -5,6 +5,7 @@ const {
   DEFAULT_MARKETPLACE_CATEGORIES,
   enabledMarketplaceCategories,
   normalizeMarketplaceCategories,
+  marketplaceCategoryName,
 } = require('../src/features/runtime-config/marketplace-categories') as typeof import('../src/features/runtime-config/marketplace-categories')
 
 assert.deepEqual(
@@ -20,6 +21,16 @@ assert.deepEqual(
     { id: 'general', name: '其他', sort_order: 100 },
   ],
 )
+
+const dynamicCategories = [
+  { id: 'handmade', name: '手作', enabled: true, sort_order: 1 },
+  { id: 'old_category', name: '已停用分类', enabled: false, sort_order: 2 },
+]
+assert.equal(marketplaceCategoryName('handmade', dynamicCategories), '手作')
+assert.equal(marketplaceCategoryName('old_category', dynamicCategories), '已停用分类')
+assert.equal(marketplaceCategoryName('digital', dynamicCategories), '数码产品')
+assert.equal(marketplaceCategoryName('course_material', []), '教材资料')
+assert.equal(marketplaceCategoryName('legacy_unknown', dynamicCategories), 'legacy_unknown')
 
 assert.deepEqual(normalizeMarketplaceCategories([
   { id: 'sports', name: '运动器材', enabled: true, sort_order: 30 },

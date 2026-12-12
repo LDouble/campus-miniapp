@@ -55,3 +55,10 @@ export const normalizeMarketplaceCategories = (value: unknown): MarketplaceCateg
 export const enabledMarketplaceCategories = (categories: MarketplaceCategory[]) => (
   categories.filter((category) => category.enabled)
 )
+
+// marketplaceCategoryName 保留停用分类的名称，未知历史分类显示原标识以免误标为其他。
+export const marketplaceCategoryName = (id: string, categories: MarketplaceCategory[]): string => (
+  categories.find((category) => category.id === id)?.name
+  || DEFAULT_MARKETPLACE_CATEGORIES.find((category) => category.id === id)?.name
+  || id
+)

@@ -35,6 +35,8 @@ import {
   splitDetailActions,
 } from '../../features/life-services/detail-actions'
 import { campusLabel } from '../../features/life-services/campus'
+import { getMiniappRuntimeConfig } from '../../features/runtime-config'
+import { marketplaceCategoryName } from '../../features/runtime-config/marketplace-categories'
 import { plainStickerContent } from '../../features/stickers/content'
 import ContentImageGrid from '../../features/community/components/content-image-grid'
 import '../../features/life-services/detail.scss'
@@ -312,6 +314,7 @@ export default function MarketplaceDetailPage() {
                 <View className='market-detail-toolbar'>
                   <View className='market-detail-badges'>
                     <Text>{item.intent === 'wanted' ? '求购' : '二手'}</Text>
+                    <Text>{marketplaceCategoryName(item.category, getMiniappRuntimeConfig().marketplace_categories)}</Text>
                     <Text>{campusLabel(item.campus)}</Text>
                     <Text>{formatStatus(item.status)}</Text>
                     <Text>{relationLabel}</Text>
